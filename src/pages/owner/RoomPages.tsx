@@ -16,7 +16,7 @@ import {
 } from '../../services/rooms/roomService'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomAvailabilityStatus, RoomDocument, RoomFacility, RoomGenderPolicy, RoomInput, RoomType, SharingArrangement } from '../../types/room'
-import { getFirebaseErrorMessage } from '../../utils/validation'
+import { getAppErrorMessage } from '../../utils/validation'
 
 const roomTypeOptions: Array<{ value: RoomType; label: string }> = [
   { value: 'single', label: 'Single room' },
@@ -97,15 +97,15 @@ function formatPrice(value: number): string {
 
 function formatRoomTimestamp(room: RoomDocument): string {
   const timestamp = room.updatedAt || room.createdAt
-  return timestamp?.toDate().toLocaleDateString('en-LK', {
+  return timestamp ? new Date(timestamp).toLocaleDateString('en-LK', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-  }) || 'Recently'
+  }) : 'Recently'
 }
 
 function isNewRoom(room: RoomDocument): boolean {
-  const created = room.createdAt?.toDate()
+  const created = room.createdAt ? new Date(room.createdAt) : null
   if (!created) return false
   return Date.now() - created.getTime() <= 7 * 24 * 60 * 60 * 1000
 }
@@ -155,7 +155,7 @@ export function OwnerRoomsPage() {
         setRooms(roomItems)
         setProperties(propertyItems)
       })
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -178,7 +178,7 @@ export function OwnerRoomsPage() {
       await updateRoomAvailability(room.id || '', status)
       setRooms((current) => current.map((item) => item.id === room.id ? { ...item, availabilityStatus: status } : item))
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -189,7 +189,7 @@ export function OwnerRoomsPage() {
       await deleteRoom(room.id)
       setRooms((current) => current.filter((item) => item.id !== room.id))
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -304,7 +304,7 @@ export function RoomFormPage() {
           setError('Room not found or you do not have permission to edit it.')
         }
       })
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid, roomId])
 
@@ -318,7 +318,7 @@ export function RoomFormPage() {
     setSubmitting(true)
     setError('')
     const action = roomId ? updateRoom(roomId, form, temporarilyUnavailable) : createRoom(form)
-    void action.then(() => navigate('/owner/rooms', { state: { message: roomId ? 'Room updated successfully.' : 'Room registered successfully.' } })).catch((issue: unknown) => setError(getFirebaseErrorMessage(issue))).finally(() => setSubmitting(false))
+    void action.then(() => navigate('/owner/rooms', { state: { message: roomId ? 'Room updated successfully.' : 'Room registered successfully.' } })).catch((issue: unknown) => setError(getAppErrorMessage(issue))).finally(() => setSubmitting(false))
   }
 
   if (!ownerOnly(profile)) return <Alert>Only approved and active owners can manage rooms.</Alert>
@@ -388,7 +388,7 @@ export function RoomDetailsPage() {
     if (!profile?.uid || !roomId) return
     void Promise.all([getOwnerRoom(roomId, profile.uid), getOwnerProperties(profile.uid)])
       .then(([roomItem, propertyItems]) => { setRoom(roomItem); setProperties(propertyItems) })
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid, roomId])
   if (!ownerOnly(profile)) return <Alert>Only approved and active owners can manage rooms.</Alert>

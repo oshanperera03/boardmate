@@ -9,10 +9,11 @@ import { getOwnerRooms } from '../../services/rooms/roomService'
 import type { FeaturedListingDocument } from '../../types/featuredListing'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomDocument } from '../../types/room'
-import { getFirebaseErrorMessage } from '../../utils/validation'
+import { getAppErrorMessage } from '../../utils/validation'
+import { toDate } from '../../services/supabase/helpers'
 
 function formatListingDate(value: FeaturedListingDocument['expiresAt']): string {
-  return value?.toDate().toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) || '—'
+  return toDate(value)?.toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) || '—'
 }
 
 export function FeaturedListingPage() {
@@ -39,10 +40,12 @@ export function FeaturedListingPage() {
         setListings(listingItems)
         const now = Date.now()
         setActiveRoomIds(listingItems
-          .filter((listing) => listing.status === 'approved' && (listing.expiresAt?.toMillis() ?? 0) > now)
+          .filter((listing) => listing.status === 'approved'
+            && listing.expiresAt !== null
+            && new Date(listing.expiresAt).getTime() > now)
           .map((listing) => listing.roomId))
       })
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -64,7 +67,7 @@ export function FeaturedListingPage() {
       setListings(await getOwnerFeaturedListings(profile!.uid))
       setMessage('Payment marked as made. The administrator will review it before your room is promoted.')
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusyRoomId('')
     }

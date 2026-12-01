@@ -1,8 +1,4 @@
-import {
-  onAuthStateChanged,
-  type User as FirebaseUser,
-} from 'firebase/auth'
-import { doc, onSnapshot } from 'firebase/firestore'
+import type { User as SupabaseUser } from '@supabase/supabase-js'
 import {
   createContext,
   useCallback,
@@ -12,12 +8,12 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { auth, db } from '../services/firebase/config'
+import { getSupabaseClient } from '../services/supabase/config'
 import { getUserProfile } from '../services/users/userService'
-import type { UserProfile } from '../types/user'
+import type { UserProfile, UserRole } from '../types/user'
 
 interface AuthContextValue {
-  authUser: FirebaseUser | null
+  authUser: SupabaseUser | null
   profile: UserProfile | null
   loading: boolean
   profileError: string | null
@@ -26,77 +22,128 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
+async function loadAuthenticatedProfile(user: SupabaseUser): Promise<UserProfile> {
+  const client = await getSupabaseClient()
+  const googleRegistrationRole = sessionStorage.getItem('boardmate-google-registration-role')
+  if (googleRegistrationRole === 'student' || googleRegistrationRole === 'owner') {
+    const existingProfile = await getUserProfile(user.id)
+    if (existingProfile?.role !== googleRegistrationRole) {
+      const newOAuthAccount = Date.now() - new Date(user.created_at).getTime() < 15 * 60 * 1000
+      if (existingProfile && (
+        existingProfile.role !== 'student'
+        || googleRegistrationRole !== 'owner'
+        || !newOAuthAccount
+      )) {
+        sessionStorage.removeItem('boardmate-google-registration-role')
+        await client.auth.signOut()
+        throw new Error('This Google account is already registered with a different role.')
+      }
+      const { error } = await client.rpc('complete_google_registration', { requested_role: googleRegistrationRole })
+      if (error) {
+        sessionStorage.removeItem('boardmate-google-registration-role')
+        await client.auth.signOut()
+        throw error
+      }
+    }
+    sessionStorage.removeItem('boardmate-google-registration-role')
+  }
+
+  const profile = await getUserProfile(user.id)
+  if (!profile) throw new Error('Your account profile is missing. Please contact support.')
+
+  const expectedRole = sessionStorage.getItem('boardmate-google-expected-role') as UserRole | null
+  if (expectedRole) {
+    sessionStorage.removeItem('boardmate-google-expected-role')
+    if (profile.role !== expectedRole) {
+      await client.auth.signOut()
+      throw new Error(
+        expectedRole === 'admin'
+          ? 'This account is not authorized for administrator access.'
+          : expectedRole === 'owner'
+            ? 'This Google account is registered with a different role.'
+            : 'This Google account is registered with a different role.',
+      )
+    }
+  }
+  if (profile.accountStatus === 'suspended') {
+    await client.auth.signOut()
+    throw new Error('This account has been suspended. Contact support for assistance.')
+  }
+  return profile
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [authUser, setAuthUser] = useState<FirebaseUser | null>(null)
+  const [authUser, setAuthUser] = useState<SupabaseUser | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
   const [profileError, setProfileError] = useState<string | null>(null)
 
   const refreshProfile = useCallback(async () => {
-    if (!auth.currentUser) {
+    const client = await getSupabaseClient()
+    const { data: { user }, error } = await client.auth.getUser()
+    if (error) throw error
+    if (!user) {
       setProfile(null)
       return
     }
-    const userProfile = await getUserProfile(auth.currentUser.uid)
-    if (!userProfile) {
-      throw new Error('Your account profile is missing. Please contact support.')
-    }
-    if (userProfile.role === 'admin') {
-      const token = await auth.currentUser.getIdTokenResult(true)
-      if (token.claims.admin !== true) {
-        throw new Error('Administrator access could not be verified.')
-      }
-    }
+    const userProfile = await loadAuthenticatedProfile(user)
     setProfile(userProfile)
   }, [])
 
   useEffect(() => {
     let active = true
-    let unsubscribeProfile: (() => void) | undefined
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
+    let currentUserId: string | null = null
+
+    async function updateUser(user: SupabaseUser | null) {
       if (!active) return
-      unsubscribeProfile?.()
-      unsubscribeProfile = undefined
-      setAuthUser(firebaseUser)
+      currentUserId = user?.id ?? null
+      setAuthUser(user)
       setProfile(null)
       setProfileError(null)
-      if (!firebaseUser) {
+      if (!user) {
         setLoading(false)
         return
       }
+
       setLoading(true)
-      unsubscribeProfile = onSnapshot(
-        doc(db, 'users', firebaseUser.uid),
-        async (snapshot) => {
-          if (!active || auth.currentUser?.uid !== firebaseUser.uid) return
-          try {
-            if (!snapshot.exists()) throw new Error('Your account profile is missing. Please contact support.')
-            const userProfile = snapshot.data() as UserProfile
-            if (userProfile.role === 'admin') {
-              const token = await firebaseUser.getIdTokenResult(true)
-              if (token.claims.admin !== true) throw new Error('Administrator access could not be verified.')
-            }
-            if (active) {
-              setProfile(userProfile)
-              setProfileError(null)
-            }
-          } catch (error) {
-            if (active) setProfileError(error instanceof Error ? error.message : 'Unable to load your account.')
-          } finally {
-            if (active) setLoading(false)
-          }
-        },
-        (error) => {
+      try {
+        const userProfile = await loadAuthenticatedProfile(user)
+        if (active && currentUserId === user.id) setProfile(userProfile)
+      } catch (error) {
+        if (active && currentUserId === user.id) {
+          setProfileError(error instanceof Error ? error.message : 'Unable to load your account.')
+        }
+      } finally {
+        if (active && currentUserId === user.id) setLoading(false)
+      }
+    }
+
+    let unsubscribe = () => {}
+    void getSupabaseClient().then((client) => {
+      if (!active) return
+      client.auth.getSession().then(({ data, error }) => {
+        if (error) {
           if (active) {
             setProfileError(error.message)
             setLoading(false)
           }
+          return
         }
-      )
+        void updateUser(data.session?.user ?? null)
+      })
+      const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+        window.setTimeout(() => { void updateUser(session?.user ?? null) }, 0)
+      })
+      unsubscribe = () => subscription.unsubscribe()
+    }).catch((error: unknown) => {
+      if (active) {
+        setProfileError(error instanceof Error ? error.message : 'Unable to connect to Supabase.')
+        setLoading(false)
+      }
     })
+
     return () => {
       active = false
-      unsubscribeProfile?.()
       unsubscribe()
     }
   }, [])

@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore'
-
 export type PropertyType = 'boarding_house' | 'annex' | 'hostel' | 'shared_accommodation' | 'apartment'
 export type GenderPolicy = 'boys' | 'girls' | 'mixed'
 export type RoomArrangement = 'separate_rooms' | 'mixed_rooms' | 'shared_rooms'
@@ -27,9 +25,16 @@ export interface PropertyLocation {
   address: string
   nearbyCampus: string
   distanceFromCampus?: string
+  nearbyCampuses?: CampusDistanceRange[]
   mapLink: string
   latitude?: number
   longitude?: number
+}
+
+export interface CampusDistanceRange {
+  campus: string
+  minKm: number
+  maxKm: number | null
 }
 
 export interface PropertyContact {
@@ -56,8 +61,8 @@ export interface PropertyDocument {
   contact: PropertyContact
   approvalStatus: PropertyApprovalStatus
   rejectionReason: string | null
-  createdAt: Timestamp | null
-  updatedAt: Timestamp | null
+  createdAt: string | null
+  updatedAt: string | null
 }
 
 export interface PropertyStats {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowRight, Building2, Filter, MapPin, Search, Star } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { campusOptions } from '../../constants/campuses'
 import { useAuth } from '../../contexts/AuthContext'
 import { getStudentBookings } from '../../services/bookings/bookingService'
 import { getAvailableRooms, getAvailableRoomsForProperty, getDiscoverableProperties, getDiscoverableProperty } from '../../services/discovery/discoveryService'
@@ -12,7 +13,8 @@ import type { BookingDocument } from '../../types/booking'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomAvailabilityStatus, RoomDocument, RoomFacility, RoomGenderPolicy, RoomType } from '../../types/room'
 import { haversineDistanceKm } from '../../utils/distance'
-import { getFirebaseErrorMessage } from '../../utils/validation'
+import { formatCampusDistanceRange, formatNearbyCampusDistances, getCampusDistanceRange, getNearbyCampusNames } from '../../utils/propertyLocation'
+import { getAppErrorMessage } from '../../utils/validation'
 import { BookingRequestForm } from '../shared/BookingPages'
 
 const campuses = [
@@ -23,11 +25,6 @@ const campuses = [
   { value: 'University of Sri Jayewardenepura', label: 'University of Sri Jayewardenepura', latitude: 6.8528, longitude: 79.9071 },
   { value: 'University of Peradeniya', label: 'University of Peradeniya', latitude: 7.2547, longitude: 80.5974 },
   { value: 'University of Ruhuna', label: 'University of Ruhuna', latitude: 5.941, longitude: 80.576 },
-]
-
-const campusOptions = [
-  { value: 'SLIIT Malabe', label: 'SLIIT Malabe' },
-  { value: 'CINEC Campus', label: 'CINEC Campus' },
 ]
 
 const priceRanges = [
@@ -87,15 +84,15 @@ function formatPrice(value: number): string {
 
 function formatRoomTimestamp(room: RoomDocument): string {
   const timestamp = room.updatedAt || room.createdAt
-  return timestamp?.toDate().toLocaleDateString('en-LK', {
+  return timestamp ? new Date(timestamp).toLocaleDateString('en-LK', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
-  }) || 'Recently'
+  }) : 'Recently'
 }
 
 function isNewRoom(room: RoomDocument): boolean {
-  const created = room.createdAt?.toDate()
+  const created = room.createdAt ? new Date(room.createdAt) : null
   if (!created) return false
   return Date.now() - created.getTime() <= 7 * 24 * 60 * 60 * 1000
 }
@@ -124,8 +121,25 @@ function distanceFor(property: PropertyDocument, campusValue: string): number | 
   return haversineDistanceKm(campus.latitude, campus.longitude, latitude, longitude)
 }
 
-function PropertyPlaceholder() {
+function PropertyPlaceholder({ imageUrl, alt = '' }: { imageUrl?: string; alt?: string }) {
+  if (imageUrl) return <img src={imageUrl} alt={alt} className="h-40 w-full rounded-xl object-cover" />
   return <div className="flex h-40 items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-slate-100 text-[#2b65a0]"><Building2 size={42} strokeWidth={1.5} /></div>
+}
+
+function PropertyGallery({ property }: { property: PropertyDocument }) {
+  if (property.images.length === 0) return <PropertyPlaceholder />
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {property.images.map((image, index) => (
+        <img
+          key={image}
+          src={image}
+          alt={`${property.propertyName} photo ${index + 1}`}
+          className={`h-40 w-full rounded-xl object-cover ${index === 0 && property.images.length > 1 ? 'sm:col-span-2 sm:h-64' : ''}`}
+        />
+      ))}
+    </div>
+  )
 }
 
 export function StudentSearchPage() {
@@ -152,7 +166,7 @@ export function StudentSearchPage() {
         setRooms(roomItems)
         setFeaturedRoomIds(featuredIds)
       })
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -173,10 +187,17 @@ export function StudentSearchPage() {
     return properties.map((property) => {
       const propertyRooms = roomsByPropertyId.get(property.id || '') || []
       const matchingRooms = propertyRooms.filter((room) => {
-        const searchable = `${property.propertyName} ${property.location.city} ${property.location.district} ${property.location.address} ${property.location.nearbyCampus}`.toLowerCase()
-        const campusMatches = !campus || property.location.nearbyCampus.toLowerCase().includes(campus.toLowerCase())
+        const nearbyCampusNames = getNearbyCampusNames(property.location)
+        const searchable = `${property.propertyName} ${property.location.city} ${property.location.district} ${property.location.address} ${nearbyCampusNames.join(' ')}`.toLowerCase()
+        const campusMatches = !campus || nearbyCampusNames.some((name) => name.toLowerCase().includes(campus.toLowerCase()))
         const selectedDistance = distanceFor(property, campus)
-        const distanceMatches = distance === 'any' || selectedDistance === null || selectedDistance <= Number(distance)
+        const selectedCampusRange = campus ? getCampusDistanceRange(property.location, campus) : undefined
+        const distanceMatches = distance === 'any'
+          || (selectedCampusRange
+            ? selectedCampusRange.minKm <= Number(distance)
+            : !campus && property.location.nearbyCampuses?.length
+              ? property.location.nearbyCampuses.some((range) => range.minKm <= Number(distance))
+              : selectedDistance === null || selectedDistance <= Number(distance))
         return (!normalizedSearch || searchable.includes(normalizedSearch))
           && campusMatches
           && roomMatchesGender(room, property, gender)
@@ -238,9 +259,15 @@ export function StudentSearchPage() {
               {results.map(({ property, rooms: matchingRooms, distance: propertyDistance }) => {
                 const lowestPrice = Math.min(...matchingRooms.map((room) => room.monthlyPrice))
                 const spaces = matchingRooms.reduce((total, room) => total + room.availableSpaces, 0)
+                const selectedCampusRange = campus ? getCampusDistanceRange(property.location, campus) : undefined
+                const distanceLabel = selectedCampusRange
+                  ? formatCampusDistanceRange(selectedCampusRange)
+                  : propertyDistance === null
+                    ? formatNearbyCampusDistances(property.location)
+                    : `${propertyDistance.toFixed(1)} km`
                 return (
                   <article key={property.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <PropertyPlaceholder />
+                    <PropertyPlaceholder imageUrl={property.images[0]} alt={property.propertyName} />
                     <div className="p-5">
                       <div className="flex items-start justify-between gap-3">
                         <div>
@@ -253,8 +280,8 @@ export function StudentSearchPage() {
                       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                         <div><p className="text-xs text-slate-500">From</p><p className="mt-1 font-semibold">{formatPrice(lowestPrice)}</p></div>
                         <div><p className="text-xs text-slate-500">Available spaces</p><p className="mt-1 font-semibold text-emerald-700">{spaces}</p></div>
-                        <div><p className="text-xs text-slate-500">Campus</p><p className="mt-1 font-semibold">{property.location.nearbyCampus || 'Not specified'}</p></div>
-                        <div><p className="text-xs text-slate-500">Distance</p><p className="mt-1 font-semibold">{propertyDistance === null ? 'Not available' : `${propertyDistance.toFixed(1)} km`}</p></div>
+                        <div><p className="text-xs text-slate-500">Campuses</p><p className="mt-1 font-semibold">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</p></div>
+                        <div><p className="text-xs text-slate-500">Distance ranges</p><p className="mt-1 font-semibold">{distanceLabel}</p></div>
                       </div>
                       <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
                         {matchingRooms.map((room) => (
@@ -325,7 +352,7 @@ export function StudentPropertyDetailsPage() {
           setReviewText(ownReview.comment)
         }
       } catch (issue) {
-        setError(getFirebaseErrorMessage(issue))
+        setError(getAppErrorMessage(issue))
       } finally {
         setLoading(false)
       }
@@ -361,10 +388,10 @@ export function StudentPropertyDetailsPage() {
       setReviews(updatedReviews)
       setReviewMessage(ownReview ? 'Your review has been updated.' : 'Thanks for sharing your experience.')
     } catch (issue) {
-      const message = getFirebaseErrorMessage(issue)
+      const message = getAppErrorMessage(issue)
       setReviewError(reviewSaved
         ? `Your review was saved, but could not be reloaded. Refresh the page to see it. ${message}`
-        : `${message} The review write may be blocked if the latest Firestore rules have not been deployed or your booking is not confirmed as completed.`)
+        : `${message} The review may be unavailable until the Supabase database setup is complete or your booking is confirmed as completed.`)
     } finally {
       setSavingReview(false)
     }
@@ -389,12 +416,12 @@ export function StudentPropertyDetailsPage() {
       />
       <div className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr]">
         <section className="rounded-2xl border border-slate-200 bg-white p-6">
-          <PropertyPlaceholder />
+          <PropertyGallery property={property} />
           <h2 className="mt-5 text-xl font-bold text-slate-900">Property information</h2>
           <dl className="mt-5 grid gap-4 text-sm">
             <div><dt className="text-slate-500">Location</dt><dd className="mt-1 font-semibold">{property.location.address}, {property.location.city}, {property.location.district}</dd></div>
-            <div><dt className="text-slate-500">Nearby campus</dt><dd className="mt-1 font-semibold">{property.location.nearbyCampus || 'Not specified'}</dd></div>
-            <div><dt className="text-slate-500">Distance from campus</dt><dd className="mt-1 font-semibold">{property.location.distanceFromCampus?.replaceAll('_', ' ') || 'Not specified'}</dd></div>
+            <div><dt className="text-slate-500">Nearby campuses</dt><dd className="mt-1 font-semibold">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</dd></div>
+            <div><dt className="text-slate-500">Distance ranges</dt><dd className="mt-1 font-semibold">{formatNearbyCampusDistances(property.location)}</dd></div>
             <div><dt className="text-slate-500">Gender policy</dt><dd className="mt-1 font-semibold capitalize">{property.genderPolicy}</dd></div>
             <div><dt className="text-slate-500">Facilities</dt><dd className="mt-1 capitalize">{property.facilities.map((facility) => facility.replaceAll('_', ' ')).join(', ') || 'Not specified'}</dd></div>
           </dl>
@@ -511,7 +538,7 @@ export function StudentPropertyDetailsPage() {
                   </div>
                 </div>
                 <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{review.comment}</p>
-                <p className="mt-3 text-xs text-slate-400">{review.createdAt?.toDate().toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) || 'Recently'}</p>
+                <p className="mt-3 text-xs text-slate-400">{review.createdAt ? new Date(review.createdAt).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recently'}</p>
               </article>
             ))}
           </div>

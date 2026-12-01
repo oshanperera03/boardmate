@@ -1,23 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, Clock3, Sparkles, XCircle } from 'lucide-react'
 import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
-import { getPendingFeaturedListings, reviewFeaturedListing } from '../../services/featuredListings/featuredListingService'
-import { db } from '../../services/firebase/config'
+import { getFeaturedListingReviewItems, reviewFeaturedListing, type FeaturedListingReviewItem } from '../../services/featuredListings/featuredListingService'
+import { getAppErrorMessage } from '../../utils/validation'
+import { toDate } from '../../services/supabase/helpers'
 import type { FeaturedListingDocument } from '../../types/featuredListing'
-import { getFirebaseErrorMessage } from '../../utils/validation'
-import { doc, getDoc } from 'firebase/firestore'
-
-interface FeaturedListingReviewItem {
-  listing: FeaturedListingDocument
-  roomName: string
-  propertyName: string
-  ownerName: string
-  ownerEmail: string
-  canApprove: boolean
-}
 
 function formatPaymentDate(listing: FeaturedListingDocument): string {
-  return listing.paymentMarkedAt?.toDate().toLocaleString('en-LK', {
+  return toDate(listing.paymentMarkedAt)?.toLocaleString('en-LK', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -34,26 +24,7 @@ export function FeaturedListingApprovalsPage() {
   const [message, setMessage] = useState('')
 
   const fetchRequests = useCallback(async (): Promise<FeaturedListingReviewItem[]> => {
-    const listings = await getPendingFeaturedListings()
-    return Promise.all(listings.map(async (listing): Promise<FeaturedListingReviewItem> => {
-      const [roomSnapshot, propertySnapshot, ownerSnapshot] = await Promise.all([
-        getDoc(doc(db, 'rooms', listing.roomId)),
-        getDoc(doc(db, 'properties', listing.propertyId)),
-        getDoc(doc(db, 'users', listing.ownerId)),
-      ])
-      return {
-        listing,
-        roomName: roomSnapshot.exists() ? String(roomSnapshot.data().roomName || 'Room') : 'Room no longer available',
-        propertyName: propertySnapshot.exists() ? String(propertySnapshot.data().propertyName || 'Boarding property') : 'Boarding property',
-        ownerName: ownerSnapshot.exists() ? String(ownerSnapshot.data().fullName || 'Owner') : 'Owner',
-        ownerEmail: ownerSnapshot.exists() ? String(ownerSnapshot.data().email || '') : '',
-        canApprove: roomSnapshot.exists()
-          && roomSnapshot.data().isActive === true
-          && Number(roomSnapshot.data().availableSpaces) > 0
-          && propertySnapshot.exists()
-          && propertySnapshot.data().approvalStatus === 'approved',
-      }
-    }))
+    return getFeaturedListingReviewItems()
   }, [])
 
   async function load() {
@@ -62,7 +33,7 @@ export function FeaturedListingApprovalsPage() {
     try {
       setRequests(await fetchRequests())
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
     }
@@ -75,7 +46,7 @@ export function FeaturedListingApprovalsPage() {
         if (active) setRequests(items)
       })
       .catch((issue: unknown) => {
-        if (active) setError(getFirebaseErrorMessage(issue))
+        if (active) setError(getAppErrorMessage(issue))
       })
       .finally(() => {
         if (active) setLoading(false)
@@ -95,7 +66,7 @@ export function FeaturedListingApprovalsPage() {
       setLoading(true)
       await load()
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusyRoomId('')
     }

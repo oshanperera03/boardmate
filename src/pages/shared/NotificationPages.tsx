@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Bell, CheckCheck } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import type { DocumentSnapshot } from 'firebase/firestore'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   getNotificationHistory,
@@ -10,10 +9,10 @@ import {
 } from '../../services/bookings/bookingService'
 import type { NotificationDocument } from '../../types/booking'
 import { Alert, PageTitle, Spinner } from '../../components/common/UI'
-import { getFirebaseErrorMessage } from '../../utils/validation'
+import { getAppErrorMessage } from '../../utils/validation'
 
 function relativeTime(notification: NotificationDocument): string {
-  const date = notification.createdAt?.toDate()
+  const date = notification.createdAt ? new Date(notification.createdAt) : null
   if (!date) return 'Recently'
   const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000))
   if (seconds < 60) return 'Just now'
@@ -33,7 +32,7 @@ export function NotificationsPage() {
   const [items, setItems] = useState<NotificationDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
-  const [cursor, setCursor] = useState<DocumentSnapshot | null>(null)
+  const [cursor, setCursor] = useState<number | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -48,7 +47,7 @@ export function NotificationsPage() {
         setCursor(page.cursor)
         setHasMore(page.items.length === 20)
       })
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -61,7 +60,7 @@ export function NotificationsPage() {
         navigate(profile?.role === 'owner' ? '/owner/bookings' : '/student/bookings')
       }
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -74,7 +73,7 @@ export function NotificationsPage() {
       setItems((current) => current.map((item) => ({ ...item, isRead: true })))
       setMessage('All notifications marked as read.')
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -88,7 +87,7 @@ export function NotificationsPage() {
       setCursor(page.cursor)
       setHasMore(page.items.length === 20)
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setLoadingMore(false)
     }

@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore'
-
 export type BookingStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled' | 'expired' | 'completed'
 
 export interface BookingDocument {
@@ -19,9 +17,9 @@ export interface BookingDocument {
   bookingStatus: BookingStatus
   rejectionReason: string | null
   paymentConfirmed?: boolean
-  occupancyConfirmedAt?: Timestamp | null
-  createdAt: Timestamp | null
-  updatedAt: Timestamp | null
+  occupancyConfirmedAt?: string | null
+  createdAt: string | null
+  updatedAt: string | null
 }
 
 export interface NotificationDocument {
@@ -35,5 +33,5 @@ export interface NotificationDocument {
   relatedBookingId?: string | null
   propertyId?: string | null
   isRead: boolean
-  createdAt: Timestamp | null
+  createdAt: string | null
 }

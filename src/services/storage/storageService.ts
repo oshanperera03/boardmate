@@ -1,5 +1,4 @@
-import { ref, uploadBytesResumable, getDownloadURL, type UploadTaskSnapshot } from 'firebase/storage'
-import { storage } from '../firebase/storageConfig'
+import { getSupabaseClient } from '../supabase/config'
 
 export type ImageUploadProgress = {
   fileName: string
@@ -7,8 +6,12 @@ export type ImageUploadProgress = {
   status: 'queued' | 'uploading' | 'done' | 'error'
 }
 
+const bucketName = 'property-images'
+const maximumImageSize = 5 * 1024 * 1024
+const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
 export function isStorageConfigured(): boolean {
-  return Boolean(storage)
+  return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY)
 }
 
 export async function uploadPropertyImages(
@@ -16,63 +19,45 @@ export async function uploadPropertyImages(
   ownerId: string,
   onProgress?: (items: ImageUploadProgress[]) => void,
 ): Promise<string[]> {
-  if (!storage) {
-    return []
+  const client = await getSupabaseClient()
+  const { data: { user }, error: authError } = await client.auth.getUser()
+  if (authError) throw authError
+  if (!user || user.id !== ownerId) throw new Error('You must be signed in as this owner to upload property images.')
+  for (const file of files) {
+    if (!allowedTypes.has(file.type)) throw new Error('Upload JPEG, PNG, or WebP images only.')
+    if (file.size > maximumImageSize) throw new Error('Each image must be 5 MB or smaller.')
   }
 
-  const urlList: string[] = []
   const progressItems: ImageUploadProgress[] = files.map((file) => ({
     fileName: file.name,
     progress: 0,
     status: 'queued',
   }))
-
   onProgress?.(progressItems)
 
+  const urls: string[] = []
   for (let index = 0; index < files.length; index += 1) {
     const file = files[index]
-    const uniqueName = `${Date.now()}-${index}-${file.name.replace(/\s+/g, '-')}`
-    const fileRef = ref(storage, `properties/${ownerId}/${uniqueName}`)
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-')
+    const objectPath = `${ownerId}/${crypto.randomUUID()}-${safeName}`
+    progressItems[index] = { ...progressItems[index], status: 'uploading' }
+    onProgress?.([...progressItems])
 
-    const nextProgress = [...progressItems]
-    nextProgress[index] = { ...nextProgress[index], status: 'uploading' }
-    onProgress?.(nextProgress)
-
-    const uploadTask = uploadBytesResumable(fileRef, file)
-
-    await new Promise<void>((resolve, reject) => {
-      uploadTask.on(
-        'state_changed',
-        (snapshot: UploadTaskSnapshot) => {
-          const percent = Math.round((snapshot.bytesTransferred / snapshot.totalBytes) * 100)
-          const current = [...progressItems]
-          current[index] = { ...current[index], progress: percent, status: 'uploading' }
-          onProgress?.(current)
-        },
-        (error) => {
-          const current = [...progressItems]
-          current[index] = { ...current[index], progress: 0, status: 'error' }
-          onProgress?.(current)
-          reject(error)
-        },
-        async () => {
-          try {
-            const downloadUrl = await getDownloadURL(uploadTask.snapshot.ref)
-            urlList.push(downloadUrl)
-            const current = [...progressItems]
-            current[index] = { ...current[index], progress: 100, status: 'done' }
-            onProgress?.(current)
-            resolve()
-          } catch (error) {
-            const current = [...progressItems]
-            current[index] = { ...current[index], status: 'error' }
-            onProgress?.(current)
-            reject(error)
-          }
-        },
-      )
+    const { error } = await client.storage.from(bucketName).upload(objectPath, file, {
+      contentType: file.type,
+      upsert: false,
     })
+    if (error) {
+      progressItems[index] = { ...progressItems[index], status: 'error' }
+      onProgress?.([...progressItems])
+      throw error
+    }
+
+    const { data } = client.storage.from(bucketName).getPublicUrl(objectPath)
+    urls.push(data.publicUrl)
+    progressItems[index] = { ...progressItems[index], progress: 100, status: 'done' }
+    onProgress?.([...progressItems])
   }
 
-  return urlList
+  return urls
 }

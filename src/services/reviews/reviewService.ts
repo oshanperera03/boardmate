@@ -1,20 +1,16 @@
-import { collection, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, type DocumentData } from 'firebase/firestore'
-import { auth, db } from '../firebase/config'
+import { getSupabaseClient } from '../supabase/config'
+import { fromDatabaseRow } from '../supabase/helpers'
 import type { PropertyReview } from '../../types/review'
 
-const reviewsCollection = collection(db, 'reviews')
-
-function toReview(entry: DocumentData, id: string): PropertyReview {
-  return { ...(entry as PropertyReview), id }
-}
-
 export async function getPropertyReviews(propertyId: string): Promise<PropertyReview[]> {
-  const snapshot = await getDocs(query(reviewsCollection, where('propertyId', '==', propertyId)))
-  return snapshot.docs
-    .map((entry) => toReview(entry.data(), entry.id))
-    .sort((first, second) => (second.createdAt?.toMillis() ?? 0) - (first.createdAt?.toMillis() ?? 0))
+  const { data, error } = await (await getSupabaseClient())
+    .from('reviews')
+    .select('*')
+    .eq('property_id', propertyId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map((row) => fromDatabaseRow<PropertyReview>(row))
 }
-
 export async function savePropertyReview(input: {
   propertyId: string
   bookingId: string
@@ -23,8 +19,10 @@ export async function savePropertyReview(input: {
   comment: string
   existingReview?: PropertyReview
 }): Promise<void> {
-  const studentId = auth.currentUser?.uid
-  if (!studentId) throw new Error('Please sign in again.')
+  const client = await getSupabaseClient()
+  const { data: { user }, error: authError } = await client.auth.getUser()
+  if (authError) throw authError
+  if (!user) throw new Error('Please sign in again.')
   if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
     throw new Error('Choose a rating from 1 to 5 stars.')
   }
@@ -35,33 +33,22 @@ export async function savePropertyReview(input: {
   if (!input.propertyId || !input.bookingId || !input.studentName.trim()) {
     throw new Error('The review details are incomplete.')
   }
-
-  const reviewRef = doc(db, 'reviews', `${input.propertyId}_${studentId}`)
-  if (input.existingReview && input.existingReview.id !== reviewRef.id) {
+  if (input.existingReview && (
+    input.existingReview.propertyId !== input.propertyId
+    || input.existingReview.studentId !== user.id
+  )) {
     throw new Error('The review does not belong to this student and property.')
   }
-  const review = {
-    propertyId: input.propertyId,
-    studentId,
-    studentName: input.studentName,
-    bookingId: input.bookingId,
+
+  const { error } = await client.from('reviews').upsert({
+    ...(input.existingReview ? { id: input.existingReview.id } : {}),
+    property_id: input.propertyId,
+    student_id: user.id,
+    student_name: input.studentName.trim(),
+    booking_id: input.bookingId,
     rating: input.rating,
     comment,
-    updatedAt: serverTimestamp(),
-  }
-
-  if (input.existingReview) {
-    await updateDoc(reviewRef, {
-      studentName: review.studentName,
-      bookingId: review.bookingId,
-      rating: review.rating,
-      comment: review.comment,
-      updatedAt: review.updatedAt,
-    })
-  } else {
-    await setDoc(reviewRef, {
-      ...review,
-      createdAt: serverTimestamp(),
-    })
-  }
+    updated_at: new Date().toISOString(),
+  }, { onConflict: 'property_id,student_id' })
+  if (error) throw error
 }

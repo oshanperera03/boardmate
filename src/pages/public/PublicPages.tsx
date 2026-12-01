@@ -3,7 +3,7 @@ import { ArrowRight, BadgeCheck, Building2, GraduationCap, House, ShieldCheck } 
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { login, loginAsAdmin, loginAsAdminWithGoogle, loginWithGoogle, logout, register, registerWithGoogle, requestPasswordReset } from '../../services/auth/authService'
-import { getFirebaseErrorMessage, emailPattern, sriLankanPhonePattern, strongPasswordPattern } from '../../utils/validation'
+import { getAppErrorMessage, emailPattern, sriLankanPhonePattern, strongPasswordPattern } from '../../utils/validation'
 import { Alert, Brand, Field, primaryButtonClass, secondaryButtonClass, Spinner } from '../../components/common/UI'
 import { GoogleIcon } from '../../components/auth/GoogleIcon'
 import { AuthCard } from '../../components/auth/AuthCard'
@@ -97,6 +97,7 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [googleBusy, setGoogleBusy] = useState(false)
   const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
@@ -108,7 +109,7 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
       await registerWithGoogle(owner ? 'owner' : 'student')
       navigate('/', { replace: true })
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setGoogleBusy(false)
     }
@@ -135,17 +136,18 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
     if (password !== confirmation) return setFieldErrors({ confirmation: 'Your passwords do not match.' })
     setBusy(true)
     try {
-      await register({ fullName, email, phoneNumber, password, role: owner ? 'owner' : 'student' })
-      navigate('/', { replace: true })
+      const hasSession = await register({ fullName, email, phoneNumber, password, role: owner ? 'owner' : 'student' })
+      if (hasSession) navigate('/', { replace: true })
+      else setMessage('Check your email to confirm your account, then sign in.')
     } catch (issue) {
       const code = typeof issue === 'object' && issue && 'code' in issue ? String(issue.code) : ''
-      const field = code === 'auth/email-already-in-use' || code === 'auth/invalid-email'
+      const field = code === 'user_already_exists' || code === 'email_exists' || code === 'email_address_invalid'
         ? 'email'
-        : code === 'auth/weak-password'
+        : code === 'weak_password'
           ? 'password'
           : ''
-      if (field) setFieldErrors({ [field]: getFirebaseErrorMessage(issue) })
-      else setError(getFirebaseErrorMessage(issue))
+      if (field) setFieldErrors({ [field]: getAppErrorMessage(issue) })
+      else setError(getAppErrorMessage(issue))
     } finally {
       setBusy(false)
     }
@@ -155,6 +157,7 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
     <AuthCard title={owner ? 'Register as a boarding owner' : 'Create your student account'} description={owner ? 'Submit your details to request an owner account. Access is enabled after review.' : 'Create a free account and start building your student profile.'}>
       <form className="grid gap-4" onSubmit={submit} noValidate>
         {error && <Alert>{error}</Alert>}
+        {message && <Alert type="success">{message}</Alert>}
         <Field name="fullName" label="Full name" autoComplete="name" required maxLength={100} error={fieldErrors.fullName} onChange={() => setFieldErrors((current) => ({ ...current, fullName: '' }))} />
         <Field name="email" label="Email address" type="email" autoComplete="email" required error={fieldErrors.email} onChange={() => setFieldErrors((current) => ({ ...current, email: '' }))} />
         <Field name="phoneNumber" label="Sri Lankan mobile number" type="tel" autoComplete="tel" placeholder="071 234 5678" required error={fieldErrors.phoneNumber} onChange={() => setFieldErrors((current) => ({ ...current, phoneNumber: '' }))} />
@@ -199,13 +202,13 @@ export function LoginPage({ admin = false, owner = false }: { admin?: boolean; o
       <AuthCard title="We couldn’t verify your account" description="Your sign-in is active, but the account profile could not be loaded.">
         <Alert>{profileError}</Alert>
         {logoutError && <div className="mt-3"><Alert>{logoutError}</Alert></div>}
-        <button className={`${secondaryButtonClass} mt-4 w-full`} onClick={async () => { try { await logout(); navigate('/') } catch (issue) { setLogoutError(getFirebaseErrorMessage(issue)) } }}>Sign out</button>
+        <button className={`${secondaryButtonClass} mt-4 w-full`} onClick={async () => { try { await logout(); navigate('/') } catch (issue) { setLogoutError(getAppErrorMessage(issue)) } }}>Sign out</button>
       </AuthCard>
     )
   }
   if (authUser && !profile) return <Spinner label="Loading your account" />
   if (authUser && profile) {
-    return <Navigate to={profile.role === 'admin' ? '/admin' : profile.role === 'owner' ? (profile.accountStatus === 'suspended' || profile.approvalStatus === 'rejected' ? '/owner/status' : profile.approvalStatus === 'pending' ? '/owner/pending' : '/owner') : profile.accountStatus === 'suspended' ? '/account-suspended' : '/student'} replace />
+    return <Navigate to={profile.role === 'admin' ? '/admin' : profile.role === 'owner' ? (profile.accountStatus === 'suspended' || profile.approvalStatus === 'rejected' ? '/owner/status' : '/owner') : profile.accountStatus === 'suspended' ? '/account-suspended' : '/student'} replace />
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -227,11 +230,11 @@ export function LoginPage({ admin = false, owner = false }: { admin?: boolean; o
     } catch (issue) {
       const code = typeof issue === 'object' && issue && 'code' in issue ? String(issue.code) : ''
       if (code === 'auth/invalid-credential' || code === 'auth/wrong-password') {
-        setPasswordError(getFirebaseErrorMessage(issue))
+        setPasswordError(getAppErrorMessage(issue))
       } else if (code === 'auth/user-not-found' || code === 'auth/invalid-email') {
-        setEmailError(getFirebaseErrorMessage(issue))
+        setEmailError(getAppErrorMessage(issue))
       } else {
-        setError(getFirebaseErrorMessage(issue))
+        setError(getAppErrorMessage(issue))
       }
     } finally {
       setBusy(false)
@@ -247,7 +250,7 @@ export function LoginPage({ admin = false, owner = false }: { admin?: boolean; o
       const from = (location.state as { from?: string } | null)?.from
       navigate(admin ? '/admin' : from || '/', { replace: true })
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setGoogleBusy(false)
     }
@@ -305,7 +308,7 @@ export function ForgotPasswordPage() {
       await requestPasswordReset(email.trim())
       setMessage('If an account exists for this email, a password reset link is on its way.')
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusy(false)
     }

@@ -5,7 +5,7 @@ import { Spinner } from '../common/UI'
 
 function homePath(role: UserRole, approvalStatus: string, accountStatus: string): string {
   if (accountStatus === 'suspended') return role === 'owner' ? '/owner/status' : '/account-suspended'
-  if (role === 'owner' && approvalStatus === 'pending') return '/owner/pending'
+  if (role === 'owner' && approvalStatus === 'pending') return '/owner'
   if (role === 'owner' && approvalStatus === 'rejected') return '/owner/status'
   if (role === 'admin') return '/admin'
   return role === 'student' ? '/student' : '/owner'
@@ -16,7 +16,7 @@ export function ProtectedRoute({
   ownerGate,
 }: {
   role: UserRole
-  ownerGate?: 'approved' | 'pending' | 'status'
+  ownerGate?: 'approved' | 'dashboard' | 'status'
 }) {
   const { authUser, profile, loading, profileError } = useAuth()
   const location = useLocation()
@@ -39,9 +39,11 @@ export function ProtectedRoute({
   }
   if (profile.role !== role) return <Navigate to={homePath(profile.role, profile.approvalStatus, profile.accountStatus)} replace />
   if (profile.role === 'owner') {
-    if (profile.approvalStatus === 'pending' && ownerGate !== 'pending' && ownerGate !== 'status') return <Navigate to="/owner/pending" replace />
+    if (profile.approvalStatus === 'pending' && ownerGate !== 'dashboard' && ownerGate !== 'status') {
+      return <Navigate to="/owner" replace state={{ ownerApprovalNotice: true }} />
+    }
     if (profile.approvalStatus === 'rejected' && ownerGate !== 'status') return <Navigate to="/owner/status" replace />
-    if (profile.approvalStatus === 'approved' && ownerGate !== 'approved' && ownerGate !== 'status') return <Navigate to="/owner" replace />
+    if (profile.approvalStatus === 'approved' && ownerGate === 'dashboard') return <Outlet />
     if (!profile.approvalStatus || profile.approvalStatus === 'not_required') return <Navigate to="/owner/status" replace />
   }
   return <Outlet />

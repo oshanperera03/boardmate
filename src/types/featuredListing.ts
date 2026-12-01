@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore'
-
 export type FeaturedListingStatus = 'pending' | 'approved' | 'rejected'
 
 export interface FeaturedListingDocument {
@@ -8,8 +6,8 @@ export interface FeaturedListingDocument {
   propertyId: string
   ownerId: string
   status: FeaturedListingStatus
-  paymentMarkedAt: Timestamp | null
-  approvedAt: Timestamp | null
-  expiresAt: Timestamp | null
+  paymentMarkedAt: string | null
+  approvedAt: string | null
+  expiresAt: string | null
   rejectionReason: string | null
 }

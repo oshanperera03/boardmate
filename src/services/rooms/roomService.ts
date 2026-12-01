@@ -1,30 +1,16 @@
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  serverTimestamp,
-  updateDoc,
-  where,
-  type DocumentData,
-} from 'firebase/firestore'
-import { auth, db } from '../firebase/config'
+import { getSupabaseClient } from '../supabase/config'
+import { fromDatabaseRow } from '../supabase/helpers'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomAvailabilityStatus, RoomDocument, RoomInput } from '../../types/room'
 
-const roomsCollection = collection(db, 'rooms')
-
-function toRoom(entry: DocumentData, id?: string): RoomDocument {
-  return { id: id ?? entry.id, ...(entry as RoomDocument) }
+function toRoom(row: Record<string, unknown>): RoomDocument {
+  return fromDatabaseRow<RoomDocument>(row)
 }
-
-function getCurrentOwnerId(): string {
-  const uid = auth.currentUser?.uid
-  if (!uid) throw new Error('You must be signed in to manage rooms.')
-  return uid
+async function getCurrentOwnerId(): Promise<string> {
+  const { data: { user }, error } = await (await getSupabaseClient()).auth.getUser()
+  if (error) throw error
+  if (!user) throw new Error('You must be signed in to manage rooms.')
+  return user.id
 }
 
 export function calculateAvailableSpaces(maximumOccupants: number, currentOccupants: number): number {
@@ -55,74 +41,120 @@ function validateRoomInput(input: RoomInput): void {
 }
 
 async function assertOwnedProperty(propertyId: string, ownerId: string): Promise<PropertyDocument> {
-  const propertySnapshot = await getDoc(doc(db, 'properties', propertyId))
-  if (!propertySnapshot.exists()) throw new Error('The selected property could not be found.')
-  const property = propertySnapshot.data() as PropertyDocument
-  if (property.ownerId !== ownerId) throw new Error('You can only manage rooms for your own properties.')
-  return { id: propertySnapshot.id, ...property }
+  const { data, error } = await (await getSupabaseClient())
+    .from('properties')
+    .select('*')
+    .eq('id', propertyId)
+    .eq('owner_id', ownerId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) throw new Error('The selected property could not be found or does not belong to you.')
+  return fromDatabaseRow<PropertyDocument>(data)
 }
 
-export async function getOwnerRooms(ownerId = getCurrentOwnerId()): Promise<RoomDocument[]> {
-  const snapshot = await getDocs(query(roomsCollection, where('ownerId', '==', ownerId)))
-  return snapshot.docs
-    .map((entry) => toRoom(entry.data(), entry.id))
-    .sort((first, second) => (second.createdAt?.toMillis() ?? 0) - (first.createdAt?.toMillis() ?? 0))
+export async function getOwnerRooms(ownerId?: string): Promise<RoomDocument[]> {
+  const uid = ownerId || await getCurrentOwnerId()
+  const { data, error } = await (await getSupabaseClient())
+    .from('rooms')
+    .select('*')
+    .eq('owner_id', uid)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map(toRoom)
 }
 
-export async function getOwnerRoom(roomId: string, ownerId = getCurrentOwnerId()): Promise<RoomDocument | null> {
-  const snapshot = await getDoc(doc(db, 'rooms', roomId))
-  if (!snapshot.exists()) return null
-  const room = toRoom(snapshot.data(), snapshot.id)
-  return room.ownerId === ownerId ? room : null
+export async function getOwnerRoom(roomId: string, ownerId?: string): Promise<RoomDocument | null> {
+  const uid = ownerId || await getCurrentOwnerId()
+  const { data, error } = await (await getSupabaseClient())
+    .from('rooms')
+    .select('*')
+    .eq('id', roomId)
+    .eq('owner_id', uid)
+    .maybeSingle()
+  if (error) throw error
+  return data ? toRoom(data) : null
 }
 
 export async function createRoom(input: RoomInput): Promise<string> {
-  const ownerId = getCurrentOwnerId()
+  const ownerId = await getCurrentOwnerId()
   validateRoomInput(input)
   await assertOwnedProperty(input.propertyId, ownerId)
-  const availableSpaces = calculateAvailableSpaces(input.maximumOccupants, input.currentOccupants)
-  const payload = {
-    ...input,
-    ownerId,
-    availableSpaces,
-    availabilityStatus: calculateAvailabilityStatus(input.maximumOccupants, input.currentOccupants),
-    isActive: true,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  }
-  const room = await addDoc(roomsCollection, payload)
-  return room.id
+  const { data, error } = await (await getSupabaseClient())
+    .from('rooms')
+    .insert({
+      property_id: input.propertyId,
+      owner_id: ownerId,
+      room_name: input.roomName,
+      room_type: input.roomType,
+      monthly_price: input.monthlyPrice,
+      advance_payment: input.advancePayment,
+      additional_charges: input.additionalCharges,
+      utilities_included: input.utilitiesIncluded,
+      maximum_occupants: input.maximumOccupants,
+      current_occupants: input.currentOccupants,
+      available_spaces: calculateAvailableSpaces(input.maximumOccupants, input.currentOccupants),
+      gender_policy: input.genderPolicy,
+      sharing_arrangement: input.sharingArrangement,
+      facilities: input.facilities,
+      availability_status: calculateAvailabilityStatus(input.maximumOccupants, input.currentOccupants),
+      is_active: true,
+    })
+    .select('id')
+    .single()
+  if (error) throw error
+  return data.id
 }
 
 export async function updateRoom(roomId: string, input: RoomInput, temporarilyUnavailable = false): Promise<void> {
-  const ownerId = getCurrentOwnerId()
+  const ownerId = await getCurrentOwnerId()
   validateRoomInput(input)
   await assertOwnedProperty(input.propertyId, ownerId)
-  const existing = await getOwnerRoom(roomId, ownerId)
-  if (!existing) throw new Error('Room not found or you do not have permission to edit it.')
-  await updateDoc(doc(db, 'rooms', roomId), {
-    ...input,
-    ownerId,
-    availableSpaces: calculateAvailableSpaces(input.maximumOccupants, input.currentOccupants),
-    availabilityStatus: calculateAvailabilityStatus(input.maximumOccupants, input.currentOccupants, temporarilyUnavailable),
-    updatedAt: serverTimestamp(),
-  })
+  const { error } = await (await getSupabaseClient())
+    .from('rooms')
+    .update({
+      property_id: input.propertyId,
+      room_name: input.roomName,
+      room_type: input.roomType,
+      monthly_price: input.monthlyPrice,
+      advance_payment: input.advancePayment,
+      additional_charges: input.additionalCharges,
+      utilities_included: input.utilitiesIncluded,
+      maximum_occupants: input.maximumOccupants,
+      current_occupants: input.currentOccupants,
+      available_spaces: calculateAvailableSpaces(input.maximumOccupants, input.currentOccupants),
+      gender_policy: input.genderPolicy,
+      sharing_arrangement: input.sharingArrangement,
+      facilities: input.facilities,
+      availability_status: calculateAvailabilityStatus(input.maximumOccupants, input.currentOccupants, temporarilyUnavailable),
+      updated_at: new Date().toISOString(),
+    })
+    .eq('id', roomId)
+    .eq('owner_id', ownerId)
+  if (error) throw error
 }
 
 export async function updateRoomAvailability(roomId: string, status: RoomAvailabilityStatus): Promise<void> {
-  const ownerId = getCurrentOwnerId()
+  const ownerId = await getCurrentOwnerId()
   const room = await getOwnerRoom(roomId, ownerId)
   if (!room) throw new Error('Room not found or you do not have permission to edit it.')
   if (status !== 'temporarily_unavailable' && status !== calculateAvailabilityStatus(room.maximumOccupants, room.currentOccupants)) {
     throw new Error('This availability status does not match the room occupancy.')
   }
-  await updateDoc(doc(db, 'rooms', roomId), { availabilityStatus: status, updatedAt: serverTimestamp() })
+  const { error } = await (await getSupabaseClient()).from('rooms')
+    .update({ availability_status: status, updated_at: new Date().toISOString() })
+    .eq('id', roomId)
+    .eq('owner_id', ownerId)
+  if (error) throw error
 }
 
 export async function deleteRoom(roomId: string): Promise<void> {
-  const ownerId = getCurrentOwnerId()
+  const ownerId = await getCurrentOwnerId()
   const room = await getOwnerRoom(roomId, ownerId)
   if (!room) throw new Error('Room not found or you do not have permission to delete it.')
   if (room.currentOccupants > 0) throw new Error('Rooms with occupants cannot be deleted.')
-  await deleteDoc(doc(db, 'rooms', roomId))
+  const { error } = await (await getSupabaseClient()).from('rooms')
+    .delete()
+    .eq('id', roomId)
+    .eq('owner_id', ownerId)
+  if (error) throw error
 }

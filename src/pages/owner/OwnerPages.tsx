@@ -1,6 +1,5 @@
 export {
   OwnerDashboard,
-  OwnerPendingPage,
   OwnerPropertiesPage,
   OwnerPropertyFormPage,
   OwnerStatusPage,

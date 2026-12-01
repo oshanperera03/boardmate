@@ -9,16 +9,20 @@ import {
   Plus,
   ShieldAlert,
   Sparkles,
+  X,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { PageTitle, Alert, Field, primaryButtonClass, secondaryButtonClass, StatusPill } from '../../components/common/UI'
+import { campusOptions } from '../../constants/campuses'
 import { useAuth } from '../../contexts/AuthContext'
 import { logout, requestPasswordReset } from '../../services/auth/authService'
 import { createProperty, getOwnerProperties, getOwnerPropertyStats } from '../../services/properties/propertyService'
 import { getOwnerRooms } from '../../services/rooms/roomService'
+import { uploadPropertyImages, type ImageUploadProgress } from '../../services/storage/storageService'
 import { updateOwnProfile } from '../../services/users/userService'
-import type { FacilityOption, GenderPolicy, PreferredContactMethod, PropertyDocument, PropertyType, RoomArrangement } from '../../types/property'
-import { getFirebaseErrorMessage, sriLankanPhonePattern } from '../../utils/validation'
+import type { CampusDistanceRange, FacilityOption, GenderPolicy, PreferredContactMethod, PropertyDocument, PropertyType, RoomArrangement } from '../../types/property'
+import { getAppErrorMessage, sriLankanPhonePattern } from '../../utils/validation'
+import { formatCampusDistanceRange, formatNearbyCampusDistances, getNearbyCampusNames } from '../../utils/propertyLocation'
 
 const propertyTypeOptions: Array<{ value: PropertyType; label: string }> = [
   { value: 'boarding_house', label: 'Boarding House' },
@@ -56,17 +60,12 @@ const facilityOptions: Array<{ value: FacilityOption; label: string }> = [
   { value: 'meals_provided', label: 'Meals provided' },
 ]
 
-const campusOptions = [
-  { value: 'SLIIT Malabe', label: 'SLIIT Malabe' },
-  { value: 'CINEC Campus', label: 'CINEC Campus' },
-]
-
-const distanceOptions = [
-  { value: 'within_1_km', label: 'Within 1 km' },
-  { value: 'within_3_km', label: 'Within 3 km' },
-  { value: 'within_5_km', label: 'Within 5 km' },
-  { value: 'within_10_km', label: 'Within 10 km' },
-  { value: 'over_10_km', label: 'More than 10 km' },
+const campusDistanceRangeOptions = [
+  { value: 'within_1_km', label: 'Within 1 km', minKm: 0, maxKm: 1 },
+  { value: '1_to_3_km', label: '1–3 km', minKm: 1, maxKm: 3 },
+  { value: '3_to_5_km', label: '3–5 km', minKm: 3, maxKm: 5 },
+  { value: '5_to_10_km', label: '5–10 km', minKm: 5, maxKm: 10 },
+  { value: 'over_10_km', label: 'More than 10 km', minKm: 10, maxKm: null },
 ]
 
 const initialForm = {
@@ -76,8 +75,7 @@ const initialForm = {
   district: '',
   city: '',
   address: '',
-  nearbyCampus: '',
-  campusDistance: '',
+  campusRanges: [{ campus: '', distanceRange: '' }] as Array<{ campus: string; distanceRange: string }>,
   mapLink: '',
   genderPolicy: 'boys' as GenderPolicy,
   roomArrangement: 'separate_rooms' as RoomArrangement,
@@ -144,7 +142,7 @@ export function ProfilePage({ owner = false }: { owner?: boolean }) {
       await refreshProfile()
       setMessage('Your profile has been updated.')
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusy(false)
     }
@@ -182,7 +180,7 @@ export function StudentSettingsPage() {
       await requestPasswordReset(profile.email)
       setMessage('A password reset link has been sent to your email.')
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusy(false)
     }
@@ -209,11 +207,14 @@ export function StudentSettingsPage() {
 
 export function OwnerDashboard() {
   const { profile } = useAuth()
+  const location = useLocation()
   const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 })
   const [roomStats, setRoomStats] = useState({ total: 0, available: 0, partiallyAvailable: 0, occupied: 0, temporarilyUnavailable: 0 })
+  const isPending = profile?.approvalStatus === 'pending'
+  const approvalNotice = (location.state as { ownerApprovalNotice?: boolean } | null)?.ownerApprovalNotice === true
 
   useEffect(() => {
-    if (!profile?.uid) return
+    if (!profile?.uid || profile.approvalStatus !== 'approved') return
     void getOwnerPropertyStats(profile.uid)
       .then(setStats)
       .catch(() => setStats({ total: 0, pending: 0, approved: 0, rejected: 0 }))
@@ -226,11 +227,23 @@ export function OwnerDashboard() {
         temporarilyUnavailable: rooms.filter((room) => room.availabilityStatus === 'temporarily_unavailable').length,
       }))
       .catch(() => setRoomStats({ total: 0, available: 0, partiallyAvailable: 0, occupied: 0, temporarilyUnavailable: 0 }))
-  }, [profile?.uid])
+  }, [profile?.approvalStatus, profile?.uid])
 
   return (
     <>
-      <PageTitle eyebrow="Boarding owner workspace" title={`Welcome, ${profile?.fullName.split(' ')[0] || 'there'}`} description="Manage your property listings and keep track of submissions and approvals." action={<StatusPill tone="green">Approved</StatusPill>} />
+      <PageTitle
+        eyebrow="Boarding owner workspace"
+        title={`Welcome, ${profile?.fullName.split(' ')[0] || 'there'}`}
+        description={isPending ? 'Explore your owner dashboard while your account is being reviewed.' : 'Manage your property listings and keep track of submissions and approvals.'}
+        action={<StatusPill tone={isPending ? 'amber' : 'green'}>{isPending ? 'Pending review' : 'Approved'}</StatusPill>}
+      />
+      {isPending && (
+        <Alert type="info">
+          {approvalNotice
+            ? 'Your account is not verified yet. Your request is under review, and you can use owner features after approval.'
+            : 'Your account is under review. You can explore all owner features; actions will be enabled after an administrator approves your account.'}
+        </Alert>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -280,31 +293,18 @@ export function OwnerDashboard() {
         <Link to="/owner/featured" className={primaryButtonClass}>View Pro upgrade</Link>
       </section>
 
-      <div className="mt-6 rounded-2xl border border-emerald-100 bg-white p-6 sm:p-9">
+      <div className={`mt-6 rounded-2xl border bg-white p-6 sm:p-9 ${isPending ? 'border-amber-100' : 'border-emerald-100'}`}>
         <div className="flex max-w-2xl items-start gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><BadgeCheck size={24} /></span>
+          <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${isPending ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>{isPending ? <Clock3 size={24} /> : <BadgeCheck size={24} />}</span>
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Your account is approved</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">You can now register boarding properties, review submissions, and manage your active listings.</p>
+            <h2 className="text-xl font-bold text-slate-900">{isPending ? 'Your account is awaiting approval' : 'Your account is approved'}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{isPending ? 'All owner tools are shown on this dashboard. Creating or managing boarding properties and rooms will be available once your account is verified.' : 'You can now register boarding properties, review submissions, and manage your active listings.'}</p>
             <div className="mt-4 flex flex-wrap gap-3">
               <Link className={primaryButtonClass} to="/owner/properties/new">Add New Property <Plus size={16} /></Link>
               <Link className={secondaryButtonClass} to="/owner/rooms">Manage rooms</Link>
               <Link className={secondaryButtonClass} to="/owner/properties">My Properties</Link>
             </div>
           </div>
-        </div>
-      </div>
-    </>
-  )
-}
-
-export function OwnerPendingPage() {
-  return (
-    <>
-      <PageTitle eyebrow="Owner workspace" title="Your request is under review" description="Thank you for registering as a boarding owner. Your dashboard will unlock after an administrator reviews your account." action={<StatusPill tone="amber">Pending review</StatusPill>} />
-      <div className="max-w-3xl rounded-2xl border border-amber-200 bg-white p-6 sm:p-9">
-        <div className="flex items-start gap-4"><span className="grid size-12 shrink-0 place-items-center rounded-xl bg-amber-50 text-amber-800"><Clock3 size={23} /></span>
-          <div><h2 className="text-lg font-bold text-slate-900">We’re reviewing your registration</h2><p className="mt-2 text-sm leading-6 text-slate-500">You can check your request status and update your profile while you wait. Pending owners cannot access owner dashboard functionality.</p><Link className="mt-4 inline-block text-sm font-semibold text-[#183b63]" to="/owner/status">View account status →</Link></div>
         </div>
       </div>
     </>
@@ -324,7 +324,7 @@ export function OwnerStatusPage() {
           <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${suspended || rejected ? 'bg-rose-50 text-rose-700' : approved ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{suspended || rejected ? <ShieldAlert size={23} /> : approved ? <BadgeCheck size={23} /> : <Clock3 size={23} />}</span>
           <div className="min-w-0">
             <h2 className="text-lg font-bold text-slate-900">{suspended ? 'This account has been suspended' : rejected ? 'Your registration was not approved' : approved ? 'Your account is approved' : 'Your request is awaiting review'}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">{suspended ? 'Access to owner features is disabled. Please contact the platform administrator for assistance.' : rejected ? 'Your account cannot access owner features. Review the administrator’s note below or contact support if you have questions.' : approved ? 'Your owner account is active. Boarding management tools are available in a future release.' : 'An administrator will review your registration. Owner dashboard access is available only after approval.'}</p>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{suspended ? 'Access to owner features is disabled. Please contact the platform administrator for assistance.' : rejected ? 'Your account cannot access owner features. Review the administrator’s note below or contact support if you have questions.' : approved ? 'Your owner account is approved. You can now create property listings, manage rooms, and respond to booking requests from your dashboard.' : 'Your owner account is under review. You can explore the dashboard, but owner actions are locked until an administrator approves your account.'}</p>
             {rejected && profile?.rejectionReason && <div className="mt-4 rounded-lg bg-rose-50 p-4"><p className="text-xs font-bold uppercase tracking-wider text-rose-800">Administrator’s reason</p><p className="mt-1 text-sm leading-6 text-rose-900">{profile.rejectionReason}</p></div>}
             <div className="mt-5 flex flex-wrap gap-3">
               {approved && <Link to="/owner/profile" className={secondaryButtonClass}>Review my profile</Link>}
@@ -343,6 +343,9 @@ export function OwnerPropertyFormPage() {
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [selectedImages, setSelectedImages] = useState<File[]>([])
+  const [uploadedImageUrls, setUploadedImageUrls] = useState<string[]>([])
+  const [imageUploadProgress, setImageUploadProgress] = useState<ImageUploadProgress[]>([])
 
   if (!profile || profile.role !== 'owner' || profile.approvalStatus !== 'approved' || profile.accountStatus !== 'active') {
     return <Alert>Only approved owner accounts can submit properties.</Alert>
@@ -353,6 +356,21 @@ export function OwnerPropertyFormPage() {
     setErrors((previous) => ({ ...previous, [key]: '' }))
   }
 
+  function updateCampusRange(index: number, key: 'campus' | 'distanceRange', value: string) {
+    setForm((previous) => ({
+      ...previous,
+      campusRanges: previous.campusRanges.map((range, rangeIndex) =>
+        rangeIndex === index ? { ...range, [key]: value } : range,
+      ),
+    }))
+    setErrors((previous) => ({
+      ...previous,
+      [`campusRanges.${index}.campus`]: '',
+      [`campusRanges.${index}.distanceRange`]: '',
+      campusRanges: '',
+    }))
+  }
+
   function validateForm() {
     const nextErrors: Record<string, string> = {}
 
@@ -361,8 +379,13 @@ export function OwnerPropertyFormPage() {
     if (!form.district.trim()) nextErrors.district = 'District is required.'
     if (!form.city.trim()) nextErrors.city = 'City or town is required.'
     if (!form.address.trim()) nextErrors.address = 'Full address is required.'
-    if (!form.nearbyCampus.trim()) nextErrors.nearbyCampus = 'Nearest university or campus is required.'
-    if (!form.campusDistance.trim()) nextErrors.campusDistance = 'Distance from campus is required.'
+    if (form.campusRanges.length === 0) nextErrors.campusRanges = 'Add at least one nearby campus.'
+    form.campusRanges.forEach((range, index) => {
+      if (!range.campus) nextErrors[`campusRanges.${index}.campus`] = 'Select a campus.'
+      if (!campusDistanceRangeOptions.some((option) => option.value === range.distanceRange)) {
+        nextErrors[`campusRanges.${index}.distanceRange`] = 'Select a distance range.'
+      }
+    })
     if (!form.mapLink.trim()) nextErrors.mapLink = 'Map link is required.'
     if (!form.genderPolicy) nextErrors.genderPolicy = 'Select a gender policy.'
     if (!form.roomArrangement) nextErrors.roomArrangement = 'Select a room arrangement.'
@@ -393,6 +416,19 @@ export function OwnerPropertyFormPage() {
     setSubmitting(true)
 
     try {
+      let imageUrls = uploadedImageUrls
+      if (imageUrls.length === 0 && selectedImages.length > 0) {
+        imageUrls = await uploadPropertyImages(selectedImages, profile.uid, setImageUploadProgress)
+        setUploadedImageUrls(imageUrls)
+      }
+
+      const nearbyCampuses: CampusDistanceRange[] = form.campusRanges.map((range) => {
+        const distanceRange = campusDistanceRangeOptions.find((option) => option.value === range.distanceRange)
+        if (!range.campus || !distanceRange) throw new Error('Select a campus and distance range for each entry.')
+        return { campus: range.campus, minKm: distanceRange.minKm, maxKm: distanceRange.maxKm }
+      })
+      const primaryCampus = nearbyCampuses[0]
+
       await createProperty({
         ownerId: profile.uid,
         propertyName: form.propertyName.trim(),
@@ -403,8 +439,9 @@ export function OwnerPropertyFormPage() {
           district: form.district.trim(),
           city: form.city.trim(),
           address: form.address.trim(),
-          nearbyCampus: form.nearbyCampus.trim(),
-          distanceFromCampus: form.campusDistance,
+          nearbyCampus: primaryCampus.campus,
+          distanceFromCampus: formatCampusDistanceRange(primaryCampus),
+          nearbyCampuses,
           mapLink: form.mapLink.trim(),
         },
         genderPolicy: form.genderPolicy,
@@ -413,7 +450,7 @@ export function OwnerPropertyFormPage() {
         separateRooms: form.separateRooms,
         sharedBedroomsAllowed: form.sharedBedroomsAllowed,
         facilities: form.facilities,
-        images: [],
+        images: imageUrls,
         contact: {
           name: form.contactName.trim(),
           phone: cleanPhone,
@@ -426,7 +463,7 @@ export function OwnerPropertyFormPage() {
         state: { message: 'Your property has been submitted successfully and is waiting for admin approval.' },
       })
     } catch (issue) {
-      setErrors({ submit: getFirebaseErrorMessage(issue) })
+      setErrors({ submit: getAppErrorMessage(issue) })
     } finally {
       setSubmitting(false)
     }
@@ -462,25 +499,83 @@ export function OwnerPropertyFormPage() {
               <Field label="Province" value={form.province} onChange={(event) => updateField('province', event.target.value)} required />
               <Field label="District" value={form.district} onChange={(event) => updateField('district', event.target.value)} required />
             </div>
-            <div className="grid gap-5 md:grid-cols-2">
-              <Field label="City or town" value={form.city} onChange={(event) => updateField('city', event.target.value)} required />
-              <div className="grid gap-1.5">
-                <label className="text-sm font-semibold text-slate-700">Nearest university or campus</label>
-                <select value={form.nearbyCampus} onChange={(event) => updateField('nearbyCampus', event.target.value)} required className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100">
-                  <option value="">Select campus</option>
-                  {campusOptions.map((campus) => <option key={campus.value} value={campus.value}>{campus.label}</option>)}
-                </select>
-                {errors.nearbyCampus && <p className="text-sm text-rose-600">{errors.nearbyCampus}</p>}
+            <Field label="City or town" value={form.city} onChange={(event) => updateField('city', event.target.value)} required />
+            <section className="grid gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="min-w-0 text-xs font-semibold text-slate-700 sm:text-sm">Nearby campuses and distance ranges</h3>
+                <button
+                  type="button"
+                  disabled={form.campusRanges.length >= campusOptions.length}
+                  onClick={() => setForm((previous) => ({
+                    ...previous,
+                    campusRanges: [...previous.campusRanges, { campus: '', distanceRange: '' }],
+                  }))}
+                  className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-[#183b63] transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:py-2 sm:text-sm"
+                >
+                  Add campus
+                </button>
               </div>
-            </div>
-            <div className="grid gap-1.5">
-              <label className="text-sm font-semibold text-slate-700">Distance from campus</label>
-              <select value={form.campusDistance} onChange={(event) => updateField('campusDistance', event.target.value)} required className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100">
-                <option value="">Select distance range</option>
-                {distanceOptions.map((distance) => <option key={distance.value} value={distance.value}>{distance.label}</option>)}
-              </select>
-              {errors.campusDistance && <p className="text-sm text-rose-600">{errors.campusDistance}</p>}
-            </div>
+              {errors.campusRanges && <p className="text-sm text-rose-600">{errors.campusRanges}</p>}
+              {form.campusRanges.map((range, index) => (
+                <div key={index} className="grid grid-cols-2 gap-2 sm:gap-3">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <select
+                        id={`campus-${index}`}
+                        aria-label={`Campus ${index + 1}`}
+                        value={range.campus}
+                        onChange={(event) => updateCampusRange(index, 'campus', event.target.value)}
+                        required
+                        className="h-11 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                      >
+                        <option value="">Select campus</option>
+                        {campusOptions.map((campus) => (
+                          <option
+                            key={campus.value}
+                            value={campus.value}
+                            disabled={form.campusRanges.some((item, itemIndex) => itemIndex !== index && item.campus === campus.value)}
+                          >
+                            {campus.label}
+                          </option>
+                        ))}
+                      </select>
+                      {form.campusRanges.length > 1 && (
+                        <button
+                          type="button"
+                          aria-label={`Remove campus ${index + 1}`}
+                          title="Remove campus"
+                          onClick={() => {
+                            setForm((previous) => ({
+                              ...previous,
+                              campusRanges: previous.campusRanges.filter((_, rangeIndex) => rangeIndex !== index),
+                            }))
+                            setErrors({})
+                          }}
+                          className="grid size-9 shrink-0 place-items-center rounded-lg text-rose-700 hover:bg-rose-50 hover:text-rose-900"
+                        >
+                          <X size={16} />
+                        </button>
+                      )}
+                    </div>
+                    {errors[`campusRanges.${index}.campus`] && <p className="mt-1.5 text-sm text-rose-600">{errors[`campusRanges.${index}.campus`]}</p>}
+                  </div>
+                  <div className="min-w-0">
+                    <select
+                      id={`campus-distance-${index}`}
+                      aria-label={`Distance range for campus ${index + 1}`}
+                      value={range.distanceRange}
+                      onChange={(event) => updateCampusRange(index, 'distanceRange', event.target.value)}
+                      required
+                      className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                    >
+                      <option value="">Select distance range</option>
+                      {campusDistanceRangeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    </select>
+                    {errors[`campusRanges.${index}.distanceRange`] && <p className="mt-1.5 text-sm text-rose-600">{errors[`campusRanges.${index}.distanceRange`]}</p>}
+                  </div>
+                </div>
+              ))}
+            </section>
             <div>
               <Field label="Full address" value={form.address} onChange={(event) => updateField('address', event.target.value)} required />
               {errors.address && <p className="text-sm text-rose-600">{errors.address}</p>}
@@ -547,6 +642,64 @@ export function OwnerPropertyFormPage() {
         )
       case 4:
         return (
+          <div className="grid gap-4">
+            <div>
+              <label htmlFor="property-images" className="text-sm font-semibold text-slate-700">Property photos (optional)</label>
+              <p className="mt-1 text-sm text-slate-500">Choose JPEG, PNG, or WebP images. Each image can be up to 5 MB.</p>
+              <input
+                id="property-images"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                multiple
+                disabled={submitting || uploadedImageUrls.length > 0}
+                onChange={(event) => {
+                  const files = Array.from(event.currentTarget.files ?? [])
+                  if (files.length > 0) {
+                    setSelectedImages((current) => [...current, ...files])
+                    setImageUploadProgress([])
+                  }
+                  event.currentTarget.value = ''
+                }}
+                className="mt-3 block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#183b63]"
+              />
+            </div>
+            {selectedImages.length > 0 && (
+              <ul className="grid gap-2" aria-label="Selected property photos">
+                {selectedImages.map((file, index) => (
+                  <li key={`${file.name}-${file.lastModified}-${index}`} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">
+                    <span className="min-w-0 truncate text-slate-700">{file.name}</span>
+                    <button
+                      type="button"
+                      className="shrink-0 font-semibold text-rose-700 disabled:opacity-50"
+                      disabled={submitting || uploadedImageUrls.length > 0}
+                      onClick={() => {
+                        setSelectedImages((current) => current.filter((_, fileIndex) => fileIndex !== index))
+                        setImageUploadProgress([])
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {imageUploadProgress.length > 0 && (
+              <ul className="grid gap-2" role="status" aria-live="polite">
+                {imageUploadProgress.map((item, index) => (
+                  <li key={`${item.fileName}-${index}`} className="flex justify-between gap-3 text-sm text-slate-600">
+                    <span className="min-w-0 truncate">{item.fileName}</span>
+                    <span className="shrink-0">
+                      {item.status === 'done' ? 'Uploaded' : item.status === 'uploading' ? 'Uploading…' : item.status === 'error' ? 'Failed' : 'Waiting'}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {uploadedImageUrls.length > 0 && <p className="text-sm text-emerald-700">Photos uploaded and ready to submit.</p>}
+          </div>
+        )
+      case 5:
+        return (
           <div className="grid gap-5">
             <Field label="Contact person name" value={form.contactName} onChange={(event) => updateField('contactName', event.target.value)} required />
             {errors.contactName && <p className="text-sm text-rose-600">{errors.contactName}</p>}
@@ -579,7 +732,7 @@ export function OwnerPropertyFormPage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           {errors.submit && <Alert>{errors.submit}</Alert>}
           <div className="grid gap-8">
-            {[0, 1, 2, 3, 4].map((stepIndex) => (
+            {[0, 1, 2, 3, 4, 5].map((stepIndex) => (
               <section key={stepIndex} className="border-b border-slate-200 pb-8 last:border-b-0 last:pb-0">
                 {renderStepContent(stepIndex)}
               </section>
@@ -610,7 +763,7 @@ export function OwnerPropertiesPage() {
 
     void getOwnerProperties(profile.uid)
       .then((items) => setProperties(items))
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -657,10 +810,10 @@ export function OwnerPropertiesPage() {
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Location</p><p className="mt-1 text-sm font-medium text-slate-800">{property.location.city}, {property.location.district}</p></div>
-                    <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Nearby campus</p><p className="mt-1 text-sm font-medium text-slate-800">{property.location.nearbyCampus}</p></div>
-                    <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Distance from campus</p><p className="mt-1 text-sm font-medium text-slate-800">{property.location.distanceFromCampus?.replaceAll('_', ' ') || 'Not specified'}</p></div>
+                    <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Nearby campuses</p><p className="mt-1 text-sm font-medium text-slate-800">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</p></div>
+                    <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Distance ranges</p><p className="mt-1 text-sm font-medium text-slate-800">{formatNearbyCampusDistances(property.location)}</p></div>
                     <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Gender policy</p><p className="mt-1 text-sm font-medium text-slate-800">{genderOptions.find((item) => item.value === property.genderPolicy)?.label}</p></div>
-                    <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Submitted</p><p className="mt-1 text-sm font-medium text-slate-800">{property.createdAt ? new Date(property.createdAt.toDate()).toLocaleDateString() : '—'}</p></div>
+                    <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Submitted</p><p className="mt-1 text-sm font-medium text-slate-800">{property.createdAt ? new Date(property.createdAt).toLocaleDateString() : '—'}</p></div>
                     <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Contact</p><p className="mt-1 text-sm font-medium text-slate-800">{property.contact.name}</p></div>
                     <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Preferred method</p><p className="mt-1 text-sm font-medium text-slate-800">{property.contact.preferredMethod}</p></div>
                   </div>
@@ -682,7 +835,7 @@ export function AccountSuspendedPage() {
       await logout()
       navigate('/')
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute, AuthenticatedRedirect } from './components/auth/ProtectedRoute'
 import { AppLayout } from './components/layouts/AppLayout'
 import { Spinner } from './components/common/UI'
@@ -25,7 +25,6 @@ const StudentBookingsPage = lazy(() => import('./pages/shared/BookingPages').the
 const ProfilePage = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.ProfilePage })))
 
 const OwnerDashboard = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerDashboard })))
-const OwnerPendingPage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerPendingPage })))
 const OwnerStatusPage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerStatusPage })))
 const OwnerPropertiesPage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerPropertiesPage })))
 const FeaturedListingPage = lazy(() => import('./pages/owner/FeaturedListingPage').then((module) => ({ default: module.FeaturedListingPage })))
@@ -60,6 +59,7 @@ export default function App() {
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
       <Route path="/account-suspended" element={<AccountSuspendedPage />} />
+      <Route path="/owner/pending" element={<Navigate to="/owner" replace />} />
 
       <Route element={<ProtectedRoute role="student" />}>
         <Route element={<AppLayout />}>
@@ -73,9 +73,9 @@ export default function App() {
         </Route>
       </Route>
 
-      <Route element={<ProtectedRoute role="owner" ownerGate="pending" />}>
+      <Route element={<ProtectedRoute role="owner" ownerGate="dashboard" />}>
         <Route element={<AppLayout />}>
-          <Route path="/owner/pending" element={<OwnerPendingPage />} />
+          <Route path="/owner" element={<OwnerDashboard />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute role="owner" ownerGate="status" />}>
@@ -85,7 +85,6 @@ export default function App() {
       </Route>
       <Route element={<ProtectedRoute role="owner" ownerGate="approved" />}>
         <Route element={<AppLayout />}>
-          <Route path="/owner" element={<OwnerDashboard />} />
           <Route path="/owner/properties" element={<OwnerPropertiesPage />} />
           <Route path="/owner/featured" element={<FeaturedListingPage />} />
           <Route path="/owner/properties/new" element={<OwnerPropertyFormPage />} />

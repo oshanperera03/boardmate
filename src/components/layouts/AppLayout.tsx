@@ -3,7 +3,6 @@ import {
   Building2,
   Bell,
   CheckCircle2,
-  Clock3,
   CircleUserRound,
   ClipboardList,
   LayoutDashboard,
@@ -19,7 +18,7 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { logout } from '../../services/auth/authService'
 import { useAuth } from '../../contexts/AuthContext'
 import { Alert, Brand } from '../common/UI'
-import { getFirebaseErrorMessage } from '../../utils/validation'
+import { getAppErrorMessage } from '../../utils/validation'
 import { markAllNotificationsRead, markNotificationRead, subscribeToNotifications } from '../../services/bookings/bookingService'
 import type { NotificationDocument } from '../../types/booking'
 
@@ -32,6 +31,7 @@ export function AppLayout() {
   const { profile } = useAuth()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [logoutError, setLogoutError] = useState('')
+  const [notificationError, setNotificationError] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationDocument[]>([])
   const notificationsRef = useRef<HTMLDivElement>(null)
@@ -40,7 +40,7 @@ export function AppLayout() {
 
   useEffect(() => {
     if (!profile?.uid) return
-    return subscribeToNotifications(profile.uid, setNotifications)
+    return subscribeToNotifications(profile.uid, setNotifications, setNotificationError)
   }, [profile?.uid])
 
   useEffect(() => {
@@ -75,7 +75,7 @@ export function AppLayout() {
         { to: '/admin/rejected', label: 'Rejected owners', icon: Building2 },
       ]
     : role === 'owner'
-      ? profile?.accountStatus === 'active' && profile.approvalStatus === 'approved'
+      ? profile?.accountStatus === 'active' && (profile.approvalStatus === 'approved' || profile.approvalStatus === 'pending')
         ? [
           { to: '/owner', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/owner/properties/new', label: 'Add New Property', icon: Building2 },
@@ -87,12 +87,7 @@ export function AppLayout() {
           { to: '/owner/profile', label: 'Profile', icon: CircleUserRound },
           { to: '/owner/status', label: 'Account status', icon: Shield },
           ]
-        : profile?.accountStatus === 'active' && profile.approvalStatus === 'pending'
-          ? [
-              { to: '/owner/pending', label: 'Approval status', icon: Clock3 },
-              { to: '/owner/status', label: 'Account status', icon: Shield },
-            ]
-          : [{ to: '/owner/status', label: 'Account status', icon: Shield }]
+        : [{ to: '/owner/status', label: 'Account status', icon: Shield }]
       : [
           { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/student/search', label: 'Find accommodation', icon: Building2 },
@@ -107,7 +102,7 @@ export function AppLayout() {
       await logout()
       navigate('/')
     } catch (error) {
-      setLogoutError(getFirebaseErrorMessage(error))
+      setLogoutError(getAppErrorMessage(error))
     }
   }
 
@@ -169,6 +164,7 @@ export function AppLayout() {
                       <button type="button" onClick={() => { if (profile?.uid) void markAllNotificationsRead(profile.uid) }} className="text-xs font-semibold text-[#183b63]">Mark all read</button>
                     )}
                   </div>
+                  {notificationError && <div className="p-3"><Alert>{notificationError}</Alert></div>}
                   <div className="max-h-80 overflow-y-auto">
                     {notifications.length === 0 ? <p className="p-4 text-sm text-slate-500">No notifications yet.</p> : notifications.slice(0, 10).map((notification) => (
                       <button

@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore'
-
 export interface PropertyReview {
   id: string
   propertyId: string
@@ -8,6 +6,6 @@ export interface PropertyReview {
   bookingId: string
   rating: number
   comment: string
-  createdAt: Timestamp | null
-  updatedAt: Timestamp | null
+  createdAt: string | null
+  updatedAt: string | null
 }

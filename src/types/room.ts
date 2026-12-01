@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore'
-
 export type RoomType = 'single' | 'double' | 'triple' | 'shared' | 'other'
 export type RoomGenderPolicy = 'boys' | 'girls' | 'mixed'
 export type SharingArrangement = 'private' | 'shared' | 'separate_beds' | 'other'
@@ -36,8 +34,8 @@ export interface RoomDocument {
   facilities: RoomFacility[]
   availabilityStatus: RoomAvailabilityStatus
   isActive: boolean
-  createdAt: Timestamp | null
-  updatedAt: Timestamp | null
+  createdAt: string | null
+  updatedAt: string | null
 }
 
 export type RoomInput = Omit<RoomDocument, 'id' | 'ownerId' | 'availableSpaces' | 'availabilityStatus' | 'createdAt' | 'updatedAt' | 'isActive'>

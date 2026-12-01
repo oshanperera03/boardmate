@@ -1,5 +1,3 @@
-import type { Timestamp } from 'firebase/firestore'
-
 export type UserRole = 'student' | 'owner' | 'admin'
 export type ApprovalStatus = 'not_required' | 'pending' | 'approved' | 'rejected'
 export type AccountStatus = 'active' | 'suspended'
@@ -13,8 +11,8 @@ export interface UserProfile {
   approvalStatus: ApprovalStatus
   accountStatus: AccountStatus
   rejectionReason?: string
-  createdAt: Timestamp
-  updatedAt: Timestamp
+  createdAt: string
+  updatedAt: string
 }
 
 export interface RegistrationInput {

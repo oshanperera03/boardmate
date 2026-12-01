@@ -1,113 +1,104 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  serverTimestamp,
-  setDoc,
-  Timestamp,
-  updateDoc,
-  where,
-  type DocumentData,
-} from 'firebase/firestore'
-import { auth, db } from '../firebase/config'
+import { getSupabaseClient } from '../supabase/config'
+import { fromDatabaseRow } from '../supabase/helpers'
+import type { FeaturedListingDocument } from '../../types/featuredListing'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomDocument } from '../../types/room'
-import type { FeaturedListingDocument } from '../../types/featuredListing'
+import { toProfile } from '../users/userService'
 
-const featuredListingsCollection = collection(db, 'featuredListings')
-const featuredListingDurationMs = 30 * 24 * 60 * 60 * 1000
-
-function toFeaturedListing(entry: DocumentData, id?: string): FeaturedListingDocument {
-  return { id: id ?? entry.id, ...(entry as FeaturedListingDocument) }
+export interface FeaturedListingReviewItem {
+  listing: FeaturedListingDocument
+  roomName: string
+  propertyName: string
+  ownerName: string
+  ownerEmail: string
+  canApprove: boolean
 }
 
-function getCurrentOwnerId(): string {
-  const uid = auth.currentUser?.uid
-  if (!uid) throw new Error('You must be signed in to promote a room.')
-  return uid
-}
-
-export async function getOwnerFeaturedListings(ownerId = getCurrentOwnerId()): Promise<FeaturedListingDocument[]> {
-  const snapshot = await getDocs(query(featuredListingsCollection, where('ownerId', '==', ownerId)))
-  return snapshot.docs.map((entry) => toFeaturedListing(entry.data(), entry.id))
+export async function getOwnerFeaturedListings(ownerId?: string): Promise<FeaturedListingDocument[]> {
+  const client = await getSupabaseClient()
+  let query = client.from('featured_listings').select('*')
+  if (ownerId) query = query.eq('owner_id', ownerId)
+  const { data, error } = await query.order('payment_marked_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map((row) => fromDatabaseRow<FeaturedListingDocument>(row))
 }
 
 export async function getPendingFeaturedListings(): Promise<FeaturedListingDocument[]> {
-  const snapshot = await getDocs(query(featuredListingsCollection, where('status', '==', 'pending')))
-  return snapshot.docs.map((entry) => toFeaturedListing(entry.data(), entry.id))
+  const { data, error } = await (await getSupabaseClient()).from('featured_listings')
+    .select('*')
+    .eq('status', 'pending')
+    .order('payment_marked_at', { ascending: true })
+  if (error) throw error
+  return (data ?? []).map((row) => fromDatabaseRow<FeaturedListingDocument>(row))
 }
 
 export async function getFeaturedRoomIds(): Promise<string[]> {
-  const snapshot = await getDocs(query(featuredListingsCollection, where('status', '==', 'approved')))
-  const now = Date.now()
-  return snapshot.docs
-    .map((entry) => toFeaturedListing(entry.data(), entry.id))
-    .filter((listing) => listing.expiresAt !== null && listing.expiresAt.toMillis() > now)
-    .map((listing) => listing.roomId)
+  const { data, error } = await (await getSupabaseClient()).from('featured_listings')
+    .select('room_id')
+    .eq('status', 'approved')
+    .gt('expires_at', new Date().toISOString())
+  if (error) throw error
+  return (data ?? []).map((row) => row.room_id)
+}
+
+export async function getFeaturedListingReviewItems(): Promise<FeaturedListingReviewItem[]> {
+  const listings = await getPendingFeaturedListings()
+  if (listings.length === 0) return []
+  const client = await getSupabaseClient()
+  const roomIds = listings.map((listing) => listing.roomId)
+  const propertyIds = [...new Set(listings.map((listing) => listing.propertyId))]
+  const ownerIds = [...new Set(listings.map((listing) => listing.ownerId))]
+  const [roomsResult, propertiesResult, profilesResult] = await Promise.all([
+    client.from('rooms').select('*').in('id', roomIds),
+    client.from('properties').select('*').in('id', propertyIds),
+    client.from('profiles').select('*').in('id', ownerIds),
+  ])
+  if (roomsResult.error) throw roomsResult.error
+  if (propertiesResult.error) throw propertiesResult.error
+  if (profilesResult.error) throw profilesResult.error
+
+  const rooms = new Map((roomsResult.data ?? []).map((row) => {
+    const room = fromDatabaseRow<RoomDocument & { id: string }>(row)
+    return [room.id, room]
+  }))
+  const properties = new Map((propertiesResult.data ?? []).map((row) => {
+    const property = fromDatabaseRow<PropertyDocument & { id: string }>(row)
+    return [property.id, property]
+  }))
+  const profiles = new Map((profilesResult.data ?? []).map((row) => {
+    const profile = toProfile(row)
+    return [profile.uid, profile]
+  }))
+
+  return listings.map((listing) => {
+    const room = rooms.get(listing.roomId)
+    const property = properties.get(listing.propertyId)
+    const owner = profiles.get(listing.ownerId)
+    return {
+      listing,
+      roomName: room?.roomName || 'Room no longer available',
+      propertyName: property?.propertyName || 'Boarding property',
+      ownerName: owner?.fullName || 'Owner',
+      ownerEmail: owner?.email || '',
+      canApprove: Boolean(room?.isActive && room.availableSpaces > 0 && property?.approvalStatus === 'approved'),
+    }
+  })
 }
 
 export async function markFeaturedListingPaid(roomId: string): Promise<void> {
-  const ownerId = getCurrentOwnerId()
-  const roomSnapshot = await getDoc(doc(db, 'rooms', roomId))
-  if (!roomSnapshot.exists()) throw new Error('The selected room could not be found.')
-  const room = { id: roomSnapshot.id, ...roomSnapshot.data() } as RoomDocument
-  if (room.ownerId !== ownerId) throw new Error('You can only promote rooms you own.')
-  if (!room.isActive || room.availableSpaces < 1) throw new Error('Only active rooms with available spaces can be promoted.')
-
-  const propertySnapshot = await getDoc(doc(db, 'properties', room.propertyId))
-  if (!propertySnapshot.exists()) throw new Error('The room’s boarding property could not be found.')
-  const property = propertySnapshot.data() as PropertyDocument
-  if (property.ownerId !== ownerId || property.approvalStatus !== 'approved') {
-    throw new Error('Only rooms on your approved boarding properties can be promoted.')
-  }
-
-  const listingRef = doc(featuredListingsCollection, roomId)
-  const listingSnapshot = await getDoc(listingRef)
-  if (listingSnapshot.exists()) {
-    const existing = toFeaturedListing(listingSnapshot.data(), listingSnapshot.id)
-    if (existing.ownerId !== ownerId) throw new Error('You can only promote rooms you own.')
-    if (existing.status === 'pending') throw new Error('This room’s payment is already awaiting administrator review.')
-    if (existing.status === 'approved' && (existing.expiresAt?.toMillis() ?? 0) > Date.now()) {
-      throw new Error('This room already has an active Pro listing.')
-    }
-  }
-
-  const request = {
-    roomId,
-    propertyId: room.propertyId,
-    ownerId,
-    status: 'pending',
-    paymentMarkedAt: serverTimestamp(),
-    approvedAt: null,
-    expiresAt: null,
-    rejectionReason: null,
-  }
-  if (listingSnapshot.exists()) {
-    await updateDoc(listingRef, request)
-  } else {
-    await setDoc(listingRef, request)
-  }
+  const { error } = await (await getSupabaseClient()).rpc('owner_mark_featured_paid', {
+    target_room_id: roomId,
+  })
+  if (error) throw error
 }
 
 export async function reviewFeaturedListing(
   roomId: string,
   decision: 'approve' | 'reject',
 ): Promise<void> {
-  const request = decision === 'approve'
-    ? {
-        status: 'approved',
-        approvedAt: serverTimestamp(),
-        expiresAt: Timestamp.fromMillis(Date.now() + featuredListingDurationMs),
-        rejectionReason: null,
-      }
-    : {
-        status: 'rejected',
-        approvedAt: null,
-        expiresAt: null,
-        rejectionReason: 'Payment was not approved. Please check with the administrator before paying again.',
-      }
-
-  await updateDoc(doc(featuredListingsCollection, roomId), request)
+  const { error } = await (await getSupabaseClient()).rpc('admin_review_featured_listing', {
+    target_room_id: roomId,
+    decision,
+  })
+  if (error) throw error
 }

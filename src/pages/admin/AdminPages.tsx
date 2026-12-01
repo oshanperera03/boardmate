@@ -7,11 +7,11 @@ import { getPendingProperties, reviewProperty } from '../../services/properties/
 import { getAllUsers, getOwner, getOwners, getPendingOwners, reviewOwner, suspendOwner } from '../../services/users/userService'
 import type { PropertyDocument } from '../../types/property'
 import type { UserProfile } from '../../types/user'
-import { getFirebaseErrorMessage } from '../../utils/validation'
+import { getAppErrorMessage } from '../../utils/validation'
 
 function getDate(value: UserProfile['createdAt']): string {
-  if (!value || typeof value.toDate !== 'function') return '—'
-  return value.toDate().toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' })
+  if (!value) return '—'
+  return new Date(value).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function ActivityList({ users }: { users: UserProfile[] }) {
@@ -38,10 +38,10 @@ export function AdminDashboard() {
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getAllUsers().then(setUsers).catch((issue: unknown) => setError(getFirebaseErrorMessage(issue))).finally(() => setLoading(false))
+    getAllUsers().then(setUsers).catch((issue: unknown) => setError(getAppErrorMessage(issue))).finally(() => setLoading(false))
     getPendingFeaturedListings()
       .then((requests) => setFeaturedPaymentCount(requests.length))
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
   }, [])
 
   if (loading) return <Spinner label="Loading administrator overview" />
@@ -94,7 +94,7 @@ function OwnerTable({ users, empty, onReview }: { users: UserProfile[]; empty: s
     try {
       await onReview(uid, decision, reasons[uid])
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusyUid('')
     }
@@ -143,7 +143,7 @@ export function OwnerRequestsPage() {
     try {
       setOwners(await getPendingOwners())
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
     }
@@ -179,7 +179,7 @@ function PropertyRequestsTable({ properties, onReview }: { properties: PropertyD
     try {
       await onReview(propertyId, decision, reasons[propertyId])
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusyId('')
     }
@@ -227,7 +227,7 @@ export function PropertyRequestsPage() {
     try {
       setProperties(await getPendingProperties())
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
     }
@@ -254,7 +254,7 @@ export function OwnersListPage({ status }: { status: 'approved' | 'rejected' }) 
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
-    getOwners(status).then(setOwners).catch((issue: unknown) => setError(getFirebaseErrorMessage(issue))).finally(() => setLoading(false))
+    getOwners(status).then(setOwners).catch((issue: unknown) => setError(getAppErrorMessage(issue))).finally(() => setLoading(false))
   }, [status])
 
   return (
@@ -271,7 +271,7 @@ export function RegisteredUsersPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   useEffect(() => {
-    getAllUsers().then(setUsers).catch((issue: unknown) => setError(getFirebaseErrorMessage(issue))).finally(() => setLoading(false))
+    getAllUsers().then(setUsers).catch((issue: unknown) => setError(getAppErrorMessage(issue))).finally(() => setLoading(false))
   }, [])
   return (
     <>
@@ -312,7 +312,7 @@ export function OwnerDetailsPage() {
     try {
       setOwner(await getOwner(uid))
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
     }
@@ -334,7 +334,7 @@ export function OwnerDetailsPage() {
       await load()
       setMessage(`Owner request ${decision === 'approve' ? 'approved' : 'rejected'}.`)
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusy(false)
     }
@@ -350,7 +350,7 @@ export function OwnerDetailsPage() {
       await load()
       setMessage('Owner account suspended.')
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusy(false)
     }

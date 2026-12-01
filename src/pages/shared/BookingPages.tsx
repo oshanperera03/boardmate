@@ -8,6 +8,7 @@ import {
   cancelBooking,
   confirmPaymentAndOccupancy,
   getOwnerBookings,
+  getBookingNames,
   getStudentBookings,
   rejectBooking,
   submitBookingRequest,
@@ -16,9 +17,8 @@ import type { BookingDocument, BookingStatus } from '../../types/booking'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomDocument } from '../../types/room'
 import { Alert, Field, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
-import { getFirebaseErrorMessage } from '../../utils/validation'
-import { doc, getDoc } from 'firebase/firestore'
-import { db } from '../../services/firebase/config'
+import { getAppErrorMessage } from '../../utils/validation'
+import { toDate } from '../../services/supabase/helpers'
 
 function statusTone(status: BookingStatus): 'blue' | 'green' | 'red' | 'amber' | 'slate' {
   if (status === 'accepted' || status === 'completed') return 'green'
@@ -53,16 +53,11 @@ export function StudentBookingsPage() {
     try {
       const items = await getStudentBookings(profile.uid)
       setBookings(items)
-      await Promise.all(items.map(async (booking) => {
-        const [propertySnapshot, roomSnapshot] = await Promise.all([
-          getDoc(doc(db, 'properties', booking.propertyId)),
-          getDoc(doc(db, 'rooms', booking.roomId)),
-        ])
-        if (propertySnapshot.exists()) setPropertyNames((current) => ({ ...current, [booking.propertyId]: String(propertySnapshot.data().propertyName || 'Property') }))
-        if (roomSnapshot.exists()) setRoomNames((current) => ({ ...current, [booking.roomId]: String(roomSnapshot.data().roomName || 'Room') }))
-      }))
+      const names = await getBookingNames(items.map((booking) => booking.propertyId), items.map((booking) => booking.roomId))
+      setPropertyNames(names.propertyNames)
+      setRoomNames(names.roomNames)
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
     }
@@ -72,7 +67,7 @@ export function StudentBookingsPage() {
     if (!profile?.uid) return
     void getStudentBookings(profile.uid)
       .then((items) => setBookings(items))
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -85,7 +80,7 @@ export function StudentBookingsPage() {
       setMessage('Your booking request has been cancelled.')
       await load()
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -115,7 +110,7 @@ export function StudentBookingsPage() {
                 <p className="flex items-center gap-2 text-slate-600"><User size={15} /> {booking.numberOfOccupants} occupant(s)</p>
                 <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} /> Move-in {formatDate(booking.moveInDate)}</p>
                 <p className="flex items-center gap-2 text-slate-600"><Clock3 size={15} /> {booking.expectedDuration}</p>
-                <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} /> Requested {formatDate(booking.createdAt?.toDate().toISOString() || null)}</p>
+                <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} /> Requested {formatDate(toDate(booking.createdAt)?.toISOString() || null)}</p>
               </div>
               {booking.studentMessage && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{booking.studentMessage}</p>}
               {booking.rejectionReason && <Alert>Reason: {booking.rejectionReason}</Alert>}
@@ -154,16 +149,11 @@ export function OwnerBookingsPage() {
     try {
       const items = await getOwnerBookings(profile.uid)
       setBookings(items)
-      await Promise.all(items.map(async (booking) => {
-        const [propertySnapshot, roomSnapshot] = await Promise.all([
-          getDoc(doc(db, 'properties', booking.propertyId)),
-          getDoc(doc(db, 'rooms', booking.roomId)),
-        ])
-        if (propertySnapshot.exists()) setPropertyNames((current) => ({ ...current, [booking.propertyId]: String(propertySnapshot.data().propertyName || 'Property') }))
-        if (roomSnapshot.exists()) setRoomNames((current) => ({ ...current, [booking.roomId]: String(roomSnapshot.data().roomName || 'Room') }))
-      }))
+      const names = await getBookingNames(items.map((booking) => booking.propertyId), items.map((booking) => booking.roomId))
+      setPropertyNames(names.propertyNames)
+      setRoomNames(names.roomNames)
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
     }
@@ -173,7 +163,7 @@ export function OwnerBookingsPage() {
     if (!profile?.uid) return
     void getOwnerBookings(profile.uid)
       .then((items) => setBookings(items))
-      .catch((issue: unknown) => setError(getFirebaseErrorMessage(issue)))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -183,7 +173,7 @@ export function OwnerBookingsPage() {
       setMessage('The booking has been accepted.')
       await load()
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -195,7 +185,7 @@ export function OwnerBookingsPage() {
       setMessage('The booking has been rejected.')
       await load()
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -205,7 +195,7 @@ export function OwnerBookingsPage() {
       setMessage('Payment confirmed. The room occupancy has been updated.')
       await load()
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -217,7 +207,7 @@ export function OwnerBookingsPage() {
       setMessage('The unpaid accepted booking was cancelled.')
       await load()
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     }
   }
 
@@ -269,7 +259,7 @@ export function OwnerBookingsPage() {
                 <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} /> Move-in {formatDate(booking.moveInDate)}</p>
                 <p className="flex items-center gap-2 text-slate-600"><User size={15} /> {booking.numberOfOccupants} occupant(s)</p>
                 <p className="flex items-center gap-2 text-slate-600"><Clock3 size={15} /> {booking.expectedDuration}</p>
-                <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} /> Requested {formatDate(booking.createdAt?.toDate().toISOString() || null)}</p>
+                <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} /> Requested {formatDate(toDate(booking.createdAt)?.toISOString() || null)}</p>
               </div>
               {booking.studentMessage && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{booking.studentMessage}</p>}
               {booking.rejectionReason && <div className="mt-3"><Alert>Reason: {booking.rejectionReason}</Alert></div>}
@@ -330,7 +320,7 @@ export function BookingRequestForm({
       })
       onSubmitted()
     } catch (issue) {
-      setError(getFirebaseErrorMessage(issue))
+      setError(getAppErrorMessage(issue))
     } finally {
       setBusy(false)
     }

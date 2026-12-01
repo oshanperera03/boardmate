@@ -10,56 +10,61 @@ Boardmate is a role-based boarding discovery and booking platform for students a
 - Owner property, room, availability, and booking management
 - Featured listing requests and administrator review
 - Role-restricted student, owner, and administrator dashboards
-- Firebase Authentication, Cloud Firestore, Firebase Storage, and callable Cloud Functions
+- Supabase Authentication, Postgres, Realtime, and Storage
 
 ## Technology
 
-- React 19
-- TypeScript
-- Vite
-- React Router
-- Tailwind CSS
-- Firebase Authentication
-- Cloud Firestore
-- Firebase Storage
-- Firebase Cloud Functions
+- React 19, TypeScript, Vite, React Router, and Tailwind CSS
+- Supabase Auth for email/password and Google sign-in
+- Supabase Postgres with row-level security and transactional database functions
+- Supabase Realtime for notifications
+- Supabase Storage for property images
 
-## Prerequisites
+## Supabase setup
 
-- Node.js 22 or newer
-- npm
-- A Firebase project
-- Firebase CLI
-
-## Firebase setup
-
-1. Create a Firebase project in the Firebase Console.
-2. Register a web application in **Project settings**.
-3. Enable **Email/Password** authentication.
-4. Create a Cloud Firestore database.
-5. If storage is used, create a Cloud Storage bucket and configure the rules in `storage.rules`.
-6. Copy the environment template:
-
-   ```sh
-   cp .env.example .env.local
-   ```
-
-7. Add the Firebase web app values to `.env.local`:
+1. Create a Supabase project.
+2. In the project SQL Editor, run [`supabase/migrations/20261201010000_boardmate_supabase.sql`](./supabase/migrations/20261201010000_boardmate_supabase.sql). This creates the application tables, row-level policies, booking/admin functions, and the public `property-images` storage bucket.
+3. In **Project Settings → API**, copy the Project URL and publishable key into `.env.local`:
 
    ```env
-   VITE_FIREBASE_API_KEY=
-   VITE_FIREBASE_AUTH_DOMAIN=
-   VITE_FIREBASE_PROJECT_ID=
-   VITE_FIREBASE_STORAGE_BUCKET=
-   VITE_FIREBASE_MESSAGING_SENDER_ID=
-   VITE_FIREBASE_APP_ID=
+   VITE_SUPABASE_URL=https://your-project.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
    ```
 
-The Firebase web configuration identifies the project and is intended to be used in a client application. Data access must be protected by Firestore rules and server-side authorization.
+   `.env.local` is ignored by Git. Never put a secret/service-role key in a `VITE_` variable or browser code.
+4. In **Authentication → Providers**, enable email/password and configure Google if Google sign-in is required. Add the local and production app URLs to the Supabase redirect URL allow list.
+5. In **Authentication → URL Configuration**, set the site URL and redirect allow list for your app.
+
+The app checks that the Supabase PostgREST API can read the application schema when it starts. A startup warning means the URL/key is wrong or the SQL migration has not been applied.
+
+### Provision the first administrator
+
+1. Register an account through Boardmate and confirm its email.
+2. In the Supabase SQL Editor, promote that profile using the account email:
+
+   ```sql
+   update public.profiles
+   set role = 'admin',
+       approval_status = 'not_required',
+       account_status = 'active',
+       updated_at = now()
+   where id = (
+     select id from auth.users
+     where email = lower('admin@example.com')
+   );
+   ```
+
+3. Sign in through `/admin/login`.
+
+Administrator roles cannot be assigned from the browser. Review and suspension actions run through database functions which verify the caller's administrator profile.
+
+## Existing Firebase project
+
+Boardmate no longer connects to Firebase, and this setup does not copy the old Firebase testing data or Firebase Auth accounts. Create new Supabase accounts; Google sign-in users should register again through the Supabase-backed app.
 
 ## Local development
 
-Install the frontend dependencies and start Vite:
+Requirements: Node.js 22 or newer and npm.
 
 ```sh
 npm install
@@ -68,57 +73,14 @@ npm run dev
 
 Vite normally serves the application at `http://localhost:5173`.
 
-Install the Cloud Functions dependencies:
+## Available scripts
 
 ```sh
-npm --prefix functions install
+npm run dev
+npm run build
+npm run lint
+npm run preview
 ```
-
-## Firebase deployment
-
-Sign in to Firebase and select or create the project:
-
-```sh
-npx firebase-tools login
-npx firebase-tools use --add
-```
-
-Deploy Firestore rules and indexes, Storage rules, Cloud Functions, and the web application:
-
-```sh
-npx firebase-tools deploy --only firestore:rules,firestore:indexes,storage,functions,hosting
-```
-
-Cloud Functions may require a billing-enabled Firebase project. The frontend depends on the deployed functions for owner approval, owner suspension, booking submission, and booking status changes.
-
-## Provision the first administrator
-
-Administrator accounts are not created through public registration.
-
-1. Create an account in Firebase Authentication and verify its email.
-2. Configure Google Application Default Credentials with Firebase Admin privileges:
-
-   ```sh
-   gcloud auth application-default login
-   ```
-
-3. Set the administrator custom claim and profile:
-
-   ```sh
-   npm --prefix functions install
-   npm --prefix functions run set-admin -- <existing-firebase-auth-uid>
-   ```
-
-The script grants the account the `admin: true` claim and creates or updates the `users/{uid}` profile. Keep the script and administrator credentials server-side. Sign in through `/admin/login`.
-
-## Account model
-
-- Firebase Authentication manages credentials and email verification.
-- The `users/{uid}` document contains the role, profile, approval status, and account status.
-- Supported roles are `student`, `owner`, and `admin`.
-- Owner accounts begin in a pending state and require administrator approval.
-- Suspended accounts are blocked by route guards and server-side checks.
-- Administrator actions are protected by custom claims and callable Cloud Functions.
 
 ## Main application routes
 
@@ -138,32 +100,10 @@ The script grants the account the `admin: true` claim and creates or updates the
 | `/admin/properties` | Review property requests |
 | `/admin/featured-listings` | Review featured listing requests |
 
-## Available scripts
-
-### Frontend
-
-```sh
-npm run dev
-npm run build
-npm run lint
-npm run preview
-```
-
-### Cloud Functions
-
-```sh
-npm --prefix functions install
-npm --prefix functions run set-admin -- <uid>
-```
-
 ## Production checklist
 
-Before deploying to production:
-
-- Restrict Firebase API keys to authorized domains and required APIs.
-- Configure authorized domains and password/email security settings.
-- Deploy and review all Firestore and Storage rules.
-- Create all required indexes.
-- Enable monitoring and logging.
-- Verify administrator access procedures.
-- Use separate Firebase projects for development and production.
+- Configure production Auth redirect URLs and email confirmation templates.
+- Enable and test the Google provider if it is offered to users.
+- Review the SQL migration, row-level security policies, and Storage policies before deployment.
+- Provision administrator roles only through trusted Supabase SQL access.
+- Use separate Supabase projects for development and production.
