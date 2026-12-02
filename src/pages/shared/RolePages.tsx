@@ -337,7 +337,7 @@ export function OwnerDashboard() {
       <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-violet-100 bg-white p-6 sm:p-7">
         <div className="flex items-start gap-3">
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><Sparkles size={19} /></span>
-          <div><h2 className="font-bold text-slate-900">Get your room seen first</h2><p className="mt-1 text-sm text-slate-500">Upgrade a room to Pro for LKR 200 and feature it in student search for 30 days.</p></div>
+          <div><h2 className="font-bold text-slate-900">Get your room seen first</h2><p className="mt-1 text-sm text-slate-500">Upgrade a room to Pro for LKR 200 and feature it in student search for 7 days.</p></div>
         </div>
         <Link to="/owner/featured" className={primaryButtonClass}>View Pro upgrade</Link>
       </section>

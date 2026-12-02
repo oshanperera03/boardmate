@@ -69,7 +69,7 @@ export function AppLayout() {
         { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
         { to: '/admin/requests', label: 'Approval requests', icon: ClipboardList },
         { to: '/admin/properties', label: 'Property approvals', icon: Building2 },
-        { to: '/admin/featured-listings', label: 'Featured listing approvals', icon: Sparkles },
+        { to: '/admin/featured-listings', label: 'Property promotion approvals', icon: Sparkles },
         { to: '/admin/users', label: 'Registered users', icon: Users },
         { to: '/admin/approved', label: 'Approved owners', icon: CheckCircle2 },
         { to: '/admin/rejected', label: 'Rejected owners', icon: Building2 },
@@ -81,7 +81,7 @@ export function AppLayout() {
           { to: '/owner/properties/new', label: 'Add New Property', icon: Building2 },
           { to: '/owner/properties', label: 'My Properties', icon: ClipboardList },
           { to: '/owner/rooms', label: 'Room management', icon: Building2 },
-          { to: '/owner/featured', label: 'Promote a room', icon: Sparkles },
+          { to: '/owner/featured', label: 'Promote a property', icon: Sparkles },
           { to: '/owner/bookings', label: 'Booking management', icon: ClipboardList },
           { to: '/owner/notifications', label: 'Notifications', icon: Bell },
           { to: '/owner/profile', label: 'Profile', icon: CircleUserRound },
@@ -173,8 +173,9 @@ export function AppLayout() {
                         onClick={() => {
                           if (notification.id && !notification.isRead) void markNotificationRead(notification.id)
                           setNotificationsOpen(false)
-                          if (notification.bookingId || notification.relatedBookingId) navigate(role === 'owner' ? '/owner/bookings' : '/student/bookings')
-                          else navigate(role === 'owner' ? '/owner/notifications' : '/student/notifications')
+                          if (notification.type === 'featured_property_payment' || notification.type === 'featured_listing_payment') navigate('/admin/featured-listings')
+                          else if (notification.bookingId || notification.relatedBookingId) navigate(role === 'owner' ? '/owner/bookings' : '/student/bookings')
+                          else navigate(role === 'owner' ? '/owner/notifications' : role === 'admin' ? '/admin' : '/student/notifications')
                         }}
                         className={`block w-full border-b border-slate-100 px-4 py-3 text-left ${notification.isRead ? 'bg-white' : 'bg-blue-50/60'}`}
                       >

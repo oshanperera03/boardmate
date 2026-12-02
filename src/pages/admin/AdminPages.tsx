@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, Building2, Check, Clock3, Eye, ShieldAlert, Users, X } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Building2, Check, Clock3, Eye, ShieldAlert, Sparkles, Users, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert, Field, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
-import { getPendingFeaturedListings } from '../../services/featuredListings/featuredListingService'
+import { useAuth } from '../../contexts/AuthContext'
+import { subscribeToNotifications } from '../../services/bookings/bookingService'
+import { getPendingFeaturedProperties, getPendingLegacyFeaturedListings } from '../../services/featuredListings/featuredListingService'
 import { getPendingProperties, reviewProperty } from '../../services/properties/propertyService'
 import { getAllUsers, getOwner, getOwners, getPendingOwners, reviewOwner, suspendOwner } from '../../services/users/userService'
 import type { PropertyDocument } from '../../types/property'
@@ -32,23 +34,48 @@ function ActivityList({ users }: { users: UserProfile[] }) {
 }
 
 export function AdminDashboard() {
+  const { profile } = useAuth()
   const [users, setUsers] = useState<UserProfile[]>([])
   const [pendingProperties, setPendingProperties] = useState<PropertyDocument[]>([])
   const [propertyRequestsLoading, setPropertyRequestsLoading] = useState(true)
-  const [featuredPaymentCount, setFeaturedPaymentCount] = useState(0)
+  const [propertyPromotionCount, setPropertyPromotionCount] = useState(0)
+  const [propertyPromotionLoading, setPropertyPromotionLoading] = useState(true)
+  const [legacyPromotionCount, setLegacyPromotionCount] = useState(0)
+  const [legacyPromotionLoading, setLegacyPromotionLoading] = useState(true)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
     getAllUsers().then(setUsers).catch((issue: unknown) => setError(getAppErrorMessage(issue))).finally(() => setLoading(false))
-    getPendingFeaturedListings()
-      .then((requests) => setFeaturedPaymentCount(requests.length))
+    getPendingFeaturedProperties()
+      .then((requests) => setPropertyPromotionCount(requests.length))
       .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .finally(() => setPropertyPromotionLoading(false))
+    getPendingLegacyFeaturedListings()
+      .then((requests) => setLegacyPromotionCount(requests.length))
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .finally(() => setLegacyPromotionLoading(false))
     getPendingProperties()
       .then(setPendingProperties)
       .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setPropertyRequestsLoading(false))
   }, [])
+
+  useEffect(() => {
+    if (profile?.role !== 'admin') return
+    return subscribeToNotifications(profile.uid, (notifications) => {
+      if (notifications.some((notification) => notification.type === 'featured_property_payment')) {
+        void getPendingFeaturedProperties()
+          .then((requests) => setPropertyPromotionCount(requests.length))
+          .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      }
+      if (notifications.some((notification) => notification.type === 'featured_listing_payment')) {
+        void getPendingLegacyFeaturedListings()
+          .then((requests) => setLegacyPromotionCount(requests.length))
+          .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      }
+    }, setError)
+  }, [profile?.role, profile?.uid])
 
   if (loading) return <Spinner label="Loading administrator overview" />
   const students = users.filter((user) => user.role === 'student').length
@@ -63,11 +90,13 @@ export function AdminDashboard() {
     { label: 'Approved owners', value: approved, icon: ArrowUpRight, tone: 'bg-emerald-50 text-emerald-700', detail: 'Approved accounts', to: '/admin/approved' },
     { label: 'Rejected owners', value: rejected, icon: ArrowDownRight, tone: 'bg-rose-50 text-rose-700', detail: 'Not approved', to: '/admin/rejected' },
     { label: 'Pending property requests', value: propertyRequestsLoading ? '…' : pendingProperties.length, icon: Building2, tone: 'bg-amber-50 text-amber-700', detail: 'Listings to review', to: '/admin/properties' },
+    { label: 'Pending property promotions', value: propertyPromotionLoading ? '…' : propertyPromotionCount, icon: Sparkles, tone: 'bg-violet-50 text-violet-700', detail: 'Payment proofs to review', to: '/admin/featured-listings' },
+    ...(legacyPromotionCount > 0 || legacyPromotionLoading ? [{ label: 'Pending legacy room promotions', value: legacyPromotionLoading ? '…' : legacyPromotionCount, icon: Sparkles, tone: 'bg-slate-50 text-slate-700', detail: 'Existing requests to review', to: '/admin/featured-listings' }] : []),
   ]
 
   return (
     <>
-      <PageTitle eyebrow="Administrator workspace" title="Platform overview" description="Monitor registrations and review owner and property submissions." action={<div className="flex flex-wrap gap-2"><Link to="/admin/featured-listings" className={secondaryButtonClass}>Featured payments ({featuredPaymentCount})</Link><Link to="/admin/properties" className={secondaryButtonClass}>Property requests ({pendingProperties.length})</Link><Link to="/admin/requests" className={primaryButtonClass}>Review requests <Clock3 size={16} /></Link></div>} />
+      <PageTitle eyebrow="Administrator workspace" title="Platform overview" description="Monitor registrations and review owner, property and promotion submissions." action={<div className="flex flex-wrap gap-2"><Link to="/admin/featured-listings" className={secondaryButtonClass}>Property promotions ({propertyPromotionLoading ? '…' : propertyPromotionCount})</Link><Link to="/admin/properties" className={secondaryButtonClass}>Property requests ({pendingProperties.length})</Link><Link to="/admin/requests" className={primaryButtonClass}>Review requests <Clock3 size={16} /></Link></div>} />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {stats.map(({ label, value, icon: Icon, tone, detail, to }) => (

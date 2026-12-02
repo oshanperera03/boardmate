@@ -6,7 +6,7 @@ import { campusOptions } from '../../constants/campuses'
 import { useAuth } from '../../contexts/AuthContext'
 import { getStudentBookings } from '../../services/bookings/bookingService'
 import { getAvailableRooms, getAvailableRoomsForProperty, getDiscoverableProperties, getDiscoverableProperty } from '../../services/discovery/discoveryService'
-import { getFeaturedRoomIds } from '../../services/featuredListings/featuredListingService'
+import { getFeaturedPropertyIds } from '../../services/featuredListings/featuredListingService'
 import { getPropertyRatingSummaries, getPropertyReviews, savePropertyReview } from '../../services/reviews/reviewService'
 import type { PropertyRatingSummary } from '../../services/reviews/reviewService'
 import type { PropertyReview } from '../../types/review'
@@ -147,7 +147,7 @@ export function StudentSearchPage() {
   const { profile } = useAuth()
   const [properties, setProperties] = useState<PropertyDocument[]>([])
   const [rooms, setRooms] = useState<RoomDocument[]>([])
-  const [featuredRoomIds, setFeaturedRoomIds] = useState<string[]>([])
+  const [featuredPropertyIds, setFeaturedPropertyIds] = useState<string[]>([])
   const [ratingSummaries, setRatingSummaries] = useState<Record<string, PropertyRatingSummary>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -167,11 +167,11 @@ export function StudentSearchPage() {
         const [propertyItems, roomItems, featuredIds] = await Promise.all([
           getDiscoverableProperties(),
           getAvailableRooms(),
-          getFeaturedRoomIds(),
+          getFeaturedPropertyIds(),
         ])
         setProperties(propertyItems)
         setRooms(roomItems)
-        setFeaturedRoomIds(featuredIds)
+        setFeaturedPropertyIds(featuredIds)
         try {
           setRatingSummaries(await getPropertyRatingSummaries(propertyItems.flatMap((property) => property.id ? [property.id] : [])))
         } catch (issue) {
@@ -187,7 +187,7 @@ export function StudentSearchPage() {
     void loadSearchData()
   }, [profile?.uid])
 
-  const featuredRoomIdSet = useMemo(() => new Set(featuredRoomIds), [featuredRoomIds])
+  const featuredPropertyIdSet = useMemo(() => new Set(featuredPropertyIds), [featuredPropertyIds])
 
   const results = useMemo(() => {
     const selectedRange = priceRanges.find((range) => range.value === priceRange)
@@ -224,16 +224,14 @@ export function StudentSearchPage() {
           && (availability === 'all' || room.availabilityStatus === availability)
           && distanceMatches
           && selectedFacilities.every((facility) => roomHasFacility(room, property, facility))
-      }).sort((first, second) =>
-        Number(featuredRoomIdSet.has(second.id || '')) - Number(featuredRoomIdSet.has(first.id || '')),
-      )
+      })
       return { property, rooms: matchingRooms, distance: distanceFor(property, campus) }
     }).filter((result) => result.rooms.length > 0)
       .sort((first, second) =>
-        Number(second.rooms.some((room) => featuredRoomIdSet.has(room.id || '')))
-        - Number(first.rooms.some((room) => featuredRoomIdSet.has(room.id || ''))),
+        Number(featuredPropertyIdSet.has(second.property.id || ''))
+        - Number(featuredPropertyIdSet.has(first.property.id || '')),
       )
-  }, [availability, campus, distance, featuredRoomIdSet, gender, priceRange, properties, roomType, rooms, search, selectedFacilities])
+  }, [availability, campus, distance, featuredPropertyIdSet, gender, priceRange, properties, roomType, rooms, search, selectedFacilities])
 
   function toggleFacility(facility: FacilityFilter) {
     setSelectedFacilities((current) => current.includes(facility) ? current.filter((item) => item !== facility) : [...current, facility])
@@ -288,7 +286,10 @@ export function StudentSearchPage() {
                     <div className="p-5">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <h2 className="text-lg font-bold text-slate-900">{property.propertyName}</h2>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="text-lg font-bold text-slate-900">{property.propertyName}</h2>
+                            {featuredPropertyIdSet.has(property.id || '') && <StatusPill tone="blue">Pro</StatusPill>}
+                          </div>
                           <p className="mt-1 flex items-center gap-1 text-sm text-slate-500"><MapPin size={14} /> {property.location.city}</p>
                           <div className="mt-2 flex items-center gap-1.5 text-sm" aria-label={ratingSummaries[property.id || ''] ? `Rated ${ratingSummaries[property.id || ''].averageRating.toFixed(1)} out of 5 from ${ratingSummaries[property.id || ''].reviewCount} reviews` : 'No reviews yet'}>
                             <Star size={15} className="fill-amber-400 text-amber-400" />
