@@ -173,7 +173,7 @@ export function LandingPage() {
         </ScrollReveal>
       </main>
       <footer className="border-t border-slate-100 py-6 text-center text-xs text-slate-500">
-        <p>© {new Date().getFullYear()} Boardmate · <Link to="/admin/login" className="hover:text-[#183b63]">Administrator access</Link></p>
+        <p>© {new Date().getFullYear()} Boardmate</p>
       </footer>
     </div>
   )
