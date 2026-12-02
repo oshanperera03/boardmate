@@ -71,8 +71,6 @@ const campusDistanceRangeOptions = [
 const initialForm = {
   propertyName: '',
   propertyType: 'boarding_house' as PropertyType,
-  province: '',
-  district: '',
   city: '',
   address: '',
   campusRanges: [{ campus: '', distanceRange: '' }] as Array<{ campus: string; distanceRange: string }>,
@@ -88,6 +86,57 @@ const initialForm = {
   contactPhone: '',
   whatsapp: '',
   preferredMethod: 'phone' as PreferredContactMethod,
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isPropertyForm(value: unknown): value is typeof initialForm {
+  return isRecord(value)
+    && typeof value.propertyName === 'string'
+    && propertyTypeOptions.some((option) => option.value === value.propertyType)
+    && typeof value.city === 'string'
+    && typeof value.address === 'string'
+    && Array.isArray(value.campusRanges)
+    && value.campusRanges.every((range) => isRecord(range)
+      && typeof range.campus === 'string'
+      && typeof range.distanceRange === 'string')
+    && typeof value.mapLink === 'string'
+    && genderOptions.some((option) => option.value === value.genderPolicy)
+    && roomArrangementOptions.some((option) => option.value === value.roomArrangement)
+    && typeof value.separateFloors === 'boolean'
+    && typeof value.separateRooms === 'boolean'
+    && typeof value.sharedBedroomsAllowed === 'boolean'
+    && Array.isArray(value.facilities)
+    && value.facilities.every((facility) => facilityOptions.some((option) => option.value === facility))
+    && Array.isArray(value.images)
+    && value.images.every((image) => typeof image === 'string')
+    && typeof value.contactName === 'string'
+    && typeof value.contactPhone === 'string'
+    && typeof value.whatsapp === 'string'
+    && (value.preferredMethod === 'phone' || value.preferredMethod === 'whatsapp' || value.preferredMethod === 'either')
+}
+
+function propertyDraftKey(ownerId: string): string {
+  return `boardmate:owner-property-draft:${ownerId}`
+}
+
+function restorePropertyDraft(ownerId: string): { form: typeof initialForm; notice: string; error: boolean } {
+  try {
+    const savedDraft = sessionStorage.getItem(propertyDraftKey(ownerId))
+    if (!savedDraft) return { form: initialForm, notice: '', error: false }
+    const parsed: unknown = JSON.parse(savedDraft)
+    if (isPropertyForm(parsed)) {
+      return { form: parsed, notice: 'Your previous property details have been restored.', error: false }
+    }
+    if (!isRecord(parsed) || !isPropertyForm(parsed.form)) {
+      return { form: initialForm, notice: 'Your previous draft could not be restored. You can start a new one.', error: true }
+    }
+    return { form: parsed.form, notice: 'Your previous property details have been restored.', error: false }
+  } catch {
+    return { form: initialForm, notice: 'Automatic draft saving is unavailable in this browser tab. Keep the form open while collecting details.', error: true }
+  }
 }
 
 export function StudentDashboard() {
@@ -343,9 +392,33 @@ export function OwnerPropertyFormPage() {
   const [form, setForm] = useState(initialForm)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitting, setSubmitting] = useState(false)
+  const [draftReady, setDraftReady] = useState(false)
+  const [draftNotice, setDraftNotice] = useState('')
+  const [draftNoticeError, setDraftNoticeError] = useState(false)
   const [selectedImages, setSelectedImages] = useState<File[]>([])
   const [uploadedImageUrls, setUploadedImageUrls] = useState<string[]>([])
   const [imageUploadProgress, setImageUploadProgress] = useState<ImageUploadProgress[]>([])
+
+  useEffect(() => {
+    if (!profile?.uid) return
+    const draft = restorePropertyDraft(profile.uid)
+    setForm(draft.form)
+    setDraftNotice(draft.notice)
+    setDraftNoticeError(draft.error)
+    setDraftReady(true)
+  }, [profile?.uid])
+
+  useEffect(() => {
+    if (!draftReady || !profile?.uid) return
+    try {
+      sessionStorage.setItem(propertyDraftKey(profile.uid), JSON.stringify({ form }))
+      setDraftNotice('')
+      setDraftNoticeError(false)
+    } catch {
+      setDraftNotice('Automatic draft saving is unavailable in this browser tab. Keep the form open while collecting details.')
+      setDraftNoticeError(true)
+    }
+  }, [draftReady, form, profile?.uid])
 
   if (!profile || profile.role !== 'owner' || profile.approvalStatus !== 'approved' || profile.accountStatus !== 'active') {
     return <Alert>Only approved owner accounts can submit properties.</Alert>
@@ -375,8 +448,6 @@ export function OwnerPropertyFormPage() {
     const nextErrors: Record<string, string> = {}
 
     if (!form.propertyName.trim()) nextErrors.propertyName = 'Property name is required.'
-    if (!form.province.trim()) nextErrors.province = 'Province is required.'
-    if (!form.district.trim()) nextErrors.district = 'District is required.'
     if (!form.city.trim()) nextErrors.city = 'City or town is required.'
     if (!form.address.trim()) nextErrors.address = 'Full address is required.'
     if (form.campusRanges.length === 0) nextErrors.campusRanges = 'Add at least one nearby campus.'
@@ -435,8 +506,8 @@ export function OwnerPropertyFormPage() {
         description: '',
         propertyType: form.propertyType,
         location: {
-          province: form.province.trim(),
-          district: form.district.trim(),
+          province: '',
+          district: '',
           city: form.city.trim(),
           address: form.address.trim(),
           nearbyCampus: primaryCampus.campus,
@@ -459,8 +530,18 @@ export function OwnerPropertyFormPage() {
         },
       })
 
+      let draftCleanupWarning = false
+      try {
+        sessionStorage.removeItem(propertyDraftKey(profile.uid))
+      } catch {
+        draftCleanupWarning = true
+      }
+
       navigate('/owner/properties', {
-        state: { message: 'Your property has been submitted successfully and is waiting for admin approval.' },
+        state: {
+          message: 'Your property has been submitted successfully and is waiting for admin approval.',
+          draftCleanupWarning,
+        },
       })
     } catch (issue) {
       setErrors({ submit: getAppErrorMessage(issue) })
@@ -495,10 +576,6 @@ export function OwnerPropertyFormPage() {
       case 1:
         return (
           <div className="grid gap-5">
-            <div className="grid gap-5 md:grid-cols-2">
-              <Field label="Province" value={form.province} onChange={(event) => updateField('province', event.target.value)} required />
-              <Field label="District" value={form.district} onChange={(event) => updateField('district', event.target.value)} required />
-            </div>
             <Field label="City or town" value={form.city} onChange={(event) => updateField('city', event.target.value)} required />
             <section className="grid gap-3">
               <div className="flex items-center justify-between gap-2">
@@ -645,7 +722,7 @@ export function OwnerPropertyFormPage() {
           <div className="grid gap-4">
             <div>
               <label htmlFor="property-images" className="text-sm font-semibold text-slate-700">Property photos (optional)</label>
-              <p className="mt-1 text-sm text-slate-500">Choose JPEG, PNG, or WebP images. Each image can be up to 5 MB.</p>
+              <p className="mt-1 text-sm text-slate-500">Choose JPEG, PNG, or WebP images. Each image can be up to 5 MB. Re-select these files if you refresh the form.</p>
               <input
                 id="property-images"
                 type="file"
@@ -730,6 +807,7 @@ export function OwnerPropertyFormPage() {
 
       <div className="mx-auto max-w-5xl rounded-3xl border border-slate-200 bg-white p-5 sm:p-8">
         <form onSubmit={handleSubmit} className="space-y-6">
+          {draftNotice && <Alert type={draftNoticeError ? 'error' : 'info'}>{draftNotice}</Alert>}
           {errors.submit && <Alert>{errors.submit}</Alert>}
           <div className="grid gap-8">
             {[0, 1, 2, 3, 4, 5].map((stepIndex) => (
@@ -754,6 +832,7 @@ export function OwnerPropertiesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const successMessage = (navigate.state as { message?: string } | null)?.message ?? ''
+  const draftCleanupWarning = (navigate.state as { draftCleanupWarning?: boolean } | null)?.draftCleanupWarning === true
 
   useEffect(() => {
     if (!profile?.uid) {
@@ -777,6 +856,7 @@ export function OwnerPropertiesPage() {
     <>
       <PageTitle eyebrow="Owner workspace" title="My properties" description="Review your submissions, update details, and monitor approval status." />
       {successMessage && <div className="mb-5"><Alert type="success">{successMessage}</Alert></div>}
+      {draftCleanupWarning && <div className="mb-5"><Alert>We couldn’t clear the saved form draft. It may reappear if you start another property before refreshing this page.</Alert></div>}
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
 
       {loading ? (
@@ -809,7 +889,7 @@ export function OwnerPropertiesPage() {
                     <StatusPill tone={statusTone[property.approvalStatus]}>{property.approvalStatus}</StatusPill>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Location</p><p className="mt-1 text-sm font-medium text-slate-800">{property.location.city}, {property.location.district}</p></div>
+                    <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Location</p><p className="mt-1 text-sm font-medium text-slate-800">{property.location.city}</p></div>
                     <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Nearby campuses</p><p className="mt-1 text-sm font-medium text-slate-800">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</p></div>
                     <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Distance ranges</p><p className="mt-1 text-sm font-medium text-slate-800">{formatNearbyCampusDistances(property.location)}</p></div>
                     <div className="rounded-xl bg-slate-50 px-3 py-2"><p className="text-[11px] uppercase tracking-wider text-slate-500">Gender policy</p><p className="mt-1 text-sm font-medium text-slate-800">{genderOptions.find((item) => item.value === property.genderPolicy)?.label}</p></div>

@@ -96,6 +96,7 @@ export async function createRoom(input: RoomInput): Promise<string> {
       gender_policy: input.genderPolicy,
       sharing_arrangement: input.sharingArrangement,
       facilities: input.facilities,
+      image_url: input.imageUrl ?? null,
       availability_status: calculateAvailabilityStatus(input.maximumOccupants, input.currentOccupants),
       is_active: true,
     })
@@ -125,6 +126,7 @@ export async function updateRoom(roomId: string, input: RoomInput, temporarilyUn
       gender_policy: input.genderPolicy,
       sharing_arrangement: input.sharingArrangement,
       facilities: input.facilities,
+      image_url: input.imageUrl ?? null,
       availability_status: calculateAvailabilityStatus(input.maximumOccupants, input.currentOccupants, temporarilyUnavailable),
       updated_at: new Date().toISOString(),
     })

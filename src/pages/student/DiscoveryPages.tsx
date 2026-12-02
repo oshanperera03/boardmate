@@ -7,7 +7,8 @@ import { useAuth } from '../../contexts/AuthContext'
 import { getStudentBookings } from '../../services/bookings/bookingService'
 import { getAvailableRooms, getAvailableRoomsForProperty, getDiscoverableProperties, getDiscoverableProperty } from '../../services/discovery/discoveryService'
 import { getFeaturedRoomIds } from '../../services/featuredListings/featuredListingService'
-import { getPropertyReviews, savePropertyReview } from '../../services/reviews/reviewService'
+import { getPropertyRatingSummaries, getPropertyReviews, savePropertyReview } from '../../services/reviews/reviewService'
+import type { PropertyRatingSummary } from '../../services/reviews/reviewService'
 import type { PropertyReview } from '../../types/review'
 import type { BookingDocument } from '../../types/booking'
 import type { PropertyDocument } from '../../types/property'
@@ -147,6 +148,7 @@ export function StudentSearchPage() {
   const [properties, setProperties] = useState<PropertyDocument[]>([])
   const [rooms, setRooms] = useState<RoomDocument[]>([])
   const [featuredRoomIds, setFeaturedRoomIds] = useState<string[]>([])
+  const [ratingSummaries, setRatingSummaries] = useState<Record<string, PropertyRatingSummary>>({})
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -160,14 +162,29 @@ export function StudentSearchPage() {
 
   useEffect(() => {
     if (!profile?.uid) return
-    void Promise.all([getDiscoverableProperties(), getAvailableRooms(), getFeaturedRoomIds()])
-      .then(([propertyItems, roomItems, featuredIds]) => {
+    async function loadSearchData() {
+      try {
+        const [propertyItems, roomItems, featuredIds] = await Promise.all([
+          getDiscoverableProperties(),
+          getAvailableRooms(),
+          getFeaturedRoomIds(),
+        ])
         setProperties(propertyItems)
         setRooms(roomItems)
         setFeaturedRoomIds(featuredIds)
-      })
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
-      .finally(() => setLoading(false))
+        try {
+          setRatingSummaries(await getPropertyRatingSummaries(propertyItems.flatMap((property) => property.id ? [property.id] : [])))
+        } catch (issue) {
+          setError(getAppErrorMessage(issue))
+        }
+      } catch (issue) {
+        setError(getAppErrorMessage(issue))
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    void loadSearchData()
   }, [profile?.uid])
 
   const featuredRoomIdSet = useMemo(() => new Set(featuredRoomIds), [featuredRoomIds])
@@ -188,7 +205,7 @@ export function StudentSearchPage() {
       const propertyRooms = roomsByPropertyId.get(property.id || '') || []
       const matchingRooms = propertyRooms.filter((room) => {
         const nearbyCampusNames = getNearbyCampusNames(property.location)
-        const searchable = `${property.propertyName} ${property.location.city} ${property.location.district} ${property.location.address} ${nearbyCampusNames.join(' ')}`.toLowerCase()
+        const searchable = `${property.propertyName} ${property.location.city} ${property.location.address} ${nearbyCampusNames.join(' ')}`.toLowerCase()
         const campusMatches = !campus || nearbyCampusNames.some((name) => name.toLowerCase().includes(campus.toLowerCase()))
         const selectedDistance = distanceFor(property, campus)
         const selectedCampusRange = campus ? getCampusDistanceRange(property.location, campus) : undefined
@@ -272,36 +289,24 @@ export function StudentSearchPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <h2 className="text-lg font-bold text-slate-900">{property.propertyName}</h2>
-                          <p className="mt-1 flex items-center gap-1 text-sm text-slate-500"><MapPin size={14} /> {property.location.city}, {property.location.district}</p>
+                          <p className="mt-1 flex items-center gap-1 text-sm text-slate-500"><MapPin size={14} /> {property.location.city}</p>
+                          <div className="mt-2 flex items-center gap-1.5 text-sm" aria-label={ratingSummaries[property.id || ''] ? `Rated ${ratingSummaries[property.id || ''].averageRating.toFixed(1)} out of 5 from ${ratingSummaries[property.id || ''].reviewCount} reviews` : 'No reviews yet'}>
+                            <Star size={15} className="fill-amber-400 text-amber-400" />
+                            <span className="font-semibold text-slate-800">{ratingSummaries[property.id || '']?.averageRating.toFixed(1) || 'New'}</span>
+                            <span className="text-xs text-slate-500">({ratingSummaries[property.id || '']?.reviewCount ?? 0} reviews)</span>
+                          </div>
                         </div>
-                        <StatusPill tone="green">Verified</StatusPill>
                       </div>
                       <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-600">{property.description}</p>
                       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                         <div><p className="text-xs text-slate-500">From</p><p className="mt-1 font-semibold">{formatPrice(lowestPrice)}</p></div>
                         <div><p className="text-xs text-slate-500">Available spaces</p><p className="mt-1 font-semibold text-emerald-700">{spaces}</p></div>
-                        <div><p className="text-xs text-slate-500">Campuses</p><p className="mt-1 font-semibold">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</p></div>
-                        <div><p className="text-xs text-slate-500">Distance ranges</p><p className="mt-1 font-semibold">{distanceLabel}</p></div>
-                      </div>
-                      <div className="mt-4 divide-y divide-slate-100 border-t border-slate-100">
-                        {matchingRooms.map((room) => (
-                          <div key={room.id} className="py-3 first:pt-4 last:pb-0">
-                            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                              <span className="flex flex-wrap items-center gap-2 text-sm font-semibold text-slate-800">
-                                {room.roomName} · {roomTypeLabel(room.roomType)}
-                                {featuredRoomIdSet.has(room.id || '') && <StatusPill tone="blue">Pro · Featured</StatusPill>}
-                              </span>
-                              <span className="text-sm font-semibold text-slate-700">{formatPrice(room.monthlyPrice)} per month</span>
-                            </div>
-                            <p className="mt-1 text-xs text-slate-500">
-                              {room.availableSpaces} space{room.availableSpaces === 1 ? '' : 's'} available · Last updated: {formatRoomTimestamp(room)}
-                            </p>
-                          </div>
-                        ))}
+                        <div><p className="text-xs text-slate-500">Campuses</p><p className="mt-1 line-clamp-2 font-semibold">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</p></div>
+                        <div><p className="text-xs text-slate-500">Distance</p><p className="mt-1 font-semibold">{distanceLabel}</p></div>
                       </div>
                       <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
                         <span className="text-xs capitalize text-slate-500">{property.genderPolicy} · {matchingRooms.length} room{matchingRooms.length === 1 ? '' : 's'}</span>
-                        <Link to={`/student/properties/${property.id}`} className={`${secondaryButtonClass} min-h-9 px-3 text-xs`}>Details &amp; reviews <ArrowRight size={14} /></Link>
+                        <Link to={`/student/properties/${property.id}`} className={`${secondaryButtonClass} min-h-9 px-3 text-xs`}>View rooms &amp; reviews <ArrowRight size={14} /></Link>
                       </div>
                     </div>
                   </article>
@@ -331,6 +336,7 @@ export function StudentPropertyDetailsPage() {
   const [reviewError, setReviewError] = useState('')
   const [reviewMessage, setReviewMessage] = useState('')
   const [savingReview, setSavingReview] = useState(false)
+  const [showAllReviews, setShowAllReviews] = useState(false)
   useEffect(() => {
     if (!profile?.uid || !propertyId) return
     void (async () => {
@@ -366,6 +372,7 @@ export function StudentPropertyDetailsPage() {
   const averageRating = reviews.length
     ? reviews.reduce((total, review) => total + review.rating, 0) / reviews.length
     : 0
+  const visibleReviews = showAllReviews ? reviews : reviews.slice(0, 2)
 
   async function handleReviewSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -414,57 +421,7 @@ export function StudentPropertyDetailsPage() {
           </div>
         }
       />
-      <div className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">
-          <PropertyGallery property={property} />
-          <h2 className="mt-5 text-xl font-bold text-slate-900">Property information</h2>
-          <dl className="mt-5 grid gap-4 text-sm">
-            <div><dt className="text-slate-500">Location</dt><dd className="mt-1 font-semibold">{property.location.address}, {property.location.city}, {property.location.district}</dd></div>
-            <div><dt className="text-slate-500">Nearby campuses</dt><dd className="mt-1 font-semibold">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</dd></div>
-            <div><dt className="text-slate-500">Distance ranges</dt><dd className="mt-1 font-semibold">{formatNearbyCampusDistances(property.location)}</dd></div>
-            <div><dt className="text-slate-500">Gender policy</dt><dd className="mt-1 font-semibold capitalize">{property.genderPolicy}</dd></div>
-            <div><dt className="text-slate-500">Facilities</dt><dd className="mt-1 capitalize">{property.facilities.map((facility) => facility.replaceAll('_', ' ')).join(', ') || 'Not specified'}</dd></div>
-          </dl>
-        </section>
-        <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-xl font-bold text-slate-900">Available rooms</h2>
-            <span className="text-sm text-slate-500">{rooms.length} found</span>
-          </div>
-          {rooms.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">No rooms currently have available spaces.</div>
-          ) : (
-            <div className="grid gap-4">
-              {rooms.map((room) => (
-                <article key={room.id} className="rounded-2xl border border-slate-200 bg-white p-5">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-lg font-bold text-slate-900">{room.roomName}</h3>
-                        {isNewRoom(room) && <StatusPill tone="blue">New</StatusPill>}
-                      </div>
-                      <p className="mt-1 text-sm text-slate-500">{roomTypeLabel(room.roomType)} · {formatPrice(room.monthlyPrice)} per month</p>
-                    </div>
-                    <StatusPill tone={roomStatusTone(room.availabilityStatus)}>{roomStatusLabel(room.availabilityStatus)}</StatusPill>
-                  </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-                    <div><p className="text-xs text-slate-500">Advance</p><p className="mt-1 font-semibold">{formatPrice(room.advancePayment)}</p></div>
-                    <div><p className="text-xs text-slate-500">Capacity</p><p className="mt-1 font-semibold">{room.maximumOccupants}</p></div>
-                    <div><p className="text-xs text-slate-500">Occupants</p><p className="mt-1 font-semibold">{room.currentOccupants}</p></div>
-                    <div><p className="text-xs text-slate-500">Spaces left</p><p className="mt-1 font-semibold text-emerald-700">{room.availableSpaces}</p></div>
-                  </div>
-                  <p className="mt-4 text-sm capitalize text-slate-600">{room.genderPolicy} · {room.sharingArrangement.replace('_', ' ')} · {room.facilities.map((facility) => facility.replaceAll('_', ' ')).join(', ') || 'No facilities listed'}</p>
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                    <span className="text-xs text-slate-500">Last updated: {formatRoomTimestamp(room)}</span>
-                    <button type="button" onClick={() => setSelectedRoom(room)} className={secondaryButtonClass}>Request booking</button>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-      </div>
-      <section id="property-reviews" className="mt-8 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6">
+      <section id="property-reviews" className="mb-5 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-xl font-bold text-slate-900">Reviews</h2>
@@ -476,11 +433,59 @@ export function StudentPropertyDetailsPage() {
             <span className="text-sm text-slate-500">({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})</span>
           </div>
         </div>
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-          <div>
+        <div id="property-review-list" className="mt-6 grid content-start gap-3">
+          {reviews.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No reviews yet. Be the first to share your experience after your stay.</div>
+          ) : visibleReviews.map((review) => (
+            <article key={review.id} className="rounded-xl border border-slate-200 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-slate-900">{review.studentName}</p>
+                <div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <Star key={value} size={15} className={value <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'} />
+                  ))}
+                </div>
+              </div>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{review.comment}</p>
+              <p className="mt-3 text-xs text-slate-400">{review.createdAt ? new Date(review.createdAt).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recently'}</p>
+            </article>
+          ))}
+        </div>
+        {reviews.length > 2 && (
+          <button
+            type="button"
+            onClick={() => setShowAllReviews((showing) => !showing)}
+            aria-expanded={showAllReviews}
+            aria-controls="property-review-list"
+            className={`${secondaryButtonClass} mt-4`}
+          >
+            {showAllReviews ? 'See fewer reviews' : `See more reviews (${reviews.length - 2})`}
+          </button>
+        )}
+      </section>
+      <div className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr]">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6">
+          <PropertyGallery property={property} />
+          <h2 className="mt-5 text-xl font-bold text-slate-900">Property information</h2>
+          <dl className="mt-5 grid gap-4 text-sm">
+            <div><dt className="text-slate-500">Location</dt><dd className="mt-1 font-semibold">{property.location.address}, {property.location.city}</dd></div>
+            <div><dt className="text-slate-500">Nearby campuses</dt><dd className="mt-1 font-semibold">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</dd></div>
+            <div><dt className="text-slate-500">Distance ranges</dt><dd className="mt-1 font-semibold">{formatNearbyCampusDistances(property.location)}</dd></div>
+            <div><dt className="text-slate-500">Gender policy</dt><dd className="mt-1 font-semibold capitalize">{property.genderPolicy}</dd></div>
+            <div><dt className="text-slate-500">Facilities</dt><dd className="mt-1 capitalize">{property.facilities.map((facility) => facility.replaceAll('_', ' ')).join(', ') || 'Not specified'}</dd></div>
+          </dl>
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <h3 className="font-bold text-slate-900">Rate this property</h3>
+              <div className="flex items-center gap-2" aria-label={reviews.length ? `Rated ${averageRating.toFixed(1)} out of 5 from ${reviews.length} reviews` : 'No reviews yet'}>
+                <Star size={17} className="fill-amber-400 text-amber-400" />
+                <span className="font-bold text-slate-900">{reviews.length ? averageRating.toFixed(1) : '—'}</span>
+                <span className="text-xs text-slate-500">({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})</span>
+              </div>
+            </div>
             {completedBookings.length > 0 ? (
-              <form onSubmit={(event) => void handleReviewSubmit(event)} className="rounded-xl bg-slate-50 p-5">
-                <h3 className="font-bold text-slate-900">{ownReview ? 'Edit your review' : 'Share your experience'}</h3>
+              <form onSubmit={(event) => void handleReviewSubmit(event)} className="rounded-xl bg-slate-50 p-4">
+                <h4 className="font-bold text-slate-900">{ownReview ? 'Edit your review' : 'Share your experience'}</h4>
                 <p className="mt-1 text-sm text-slate-500">Only students with a completed stay can leave a review.</p>
                 <fieldset className="mt-4">
                   <legend className="text-sm font-semibold text-slate-700">Your rating</legend>
@@ -519,31 +524,51 @@ export function StudentPropertyDetailsPage() {
                 </button>
               </form>
             ) : (
-              <div className="rounded-xl bg-slate-50 p-5 text-sm leading-6 text-slate-600">
+              <div className="rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
                 Complete a stay at this property to share a rating and review.
               </div>
             )}
           </div>
-          <div className="grid content-start gap-3">
-            {reviews.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500">No reviews yet. Be the first to share your experience after your stay.</div>
-            ) : reviews.map((review) => (
-              <article key={review.id} className="rounded-xl border border-slate-200 p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold text-slate-900">{review.studentName}</p>
-                  <div className="flex items-center gap-1" aria-label={`${review.rating} out of 5 stars`}>
-                    {[1, 2, 3, 4, 5].map((value) => (
-                      <Star key={value} size={15} className={value <= review.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'} />
-                    ))}
-                  </div>
-                </div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{review.comment}</p>
-                <p className="mt-3 text-xs text-slate-400">{review.createdAt ? new Date(review.createdAt).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) : 'Recently'}</p>
-              </article>
-            ))}
+        </section>
+        <section>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-xl font-bold text-slate-900">Available rooms</h2>
+            <span className="text-sm text-slate-500">{rooms.length} found</span>
           </div>
-        </div>
-      </section>
+          {rooms.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">No rooms currently have available spaces.</div>
+          ) : (
+            <div className="grid gap-4">
+              {rooms.map((room) => (
+                <article key={room.id} className="rounded-2xl border border-slate-200 bg-white p-5">
+                  {room.imageUrl && <img src={room.imageUrl} alt={`${room.roomName} room`} className="mb-4 h-48 w-full rounded-xl object-cover" />}
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-lg font-bold text-slate-900">{room.roomName}</h3>
+                        {isNewRoom(room) && <StatusPill tone="blue">New</StatusPill>}
+                      </div>
+                      <p className="mt-1 text-sm text-slate-500">{roomTypeLabel(room.roomType)} · {formatPrice(room.monthlyPrice)} per month</p>
+                    </div>
+                    <StatusPill tone={roomStatusTone(room.availabilityStatus)}>{roomStatusLabel(room.availabilityStatus)}</StatusPill>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                    <div><p className="text-xs text-slate-500">Advance</p><p className="mt-1 font-semibold">{formatPrice(room.advancePayment)}</p></div>
+                    <div><p className="text-xs text-slate-500">Capacity</p><p className="mt-1 font-semibold">{room.maximumOccupants}</p></div>
+                    <div><p className="text-xs text-slate-500">Occupants</p><p className="mt-1 font-semibold">{room.currentOccupants}</p></div>
+                    <div><p className="text-xs text-slate-500">Spaces left</p><p className="mt-1 font-semibold text-emerald-700">{room.availableSpaces}</p></div>
+                  </div>
+                  <p className="mt-4 text-sm capitalize text-slate-600">{room.genderPolicy} · {room.sharingArrangement.replace('_', ' ')} · {room.facilities.map((facility) => facility.replaceAll('_', ' ')).join(', ') || 'No facilities listed'}</p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                    <span className="text-xs text-slate-500">Last updated: {formatRoomTimestamp(room)}</span>
+                    <button type="button" onClick={() => setSelectedRoom(room)} className={secondaryButtonClass}>Request booking</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
       {selectedRoom && <BookingRequestForm property={property} room={selectedRoom} onClose={() => setSelectedRoom(null)} onSubmitted={() => { setSelectedRoom(null); setBookingMessage('Your booking request was submitted successfully.') }} />}
     </>
   )

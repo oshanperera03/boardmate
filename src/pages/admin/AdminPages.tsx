@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, Check, Clock3, Eye, ShieldAlert, Users, X } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Building2, Check, Clock3, Eye, ShieldAlert, Users, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { Alert, Field, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
 import { getPendingFeaturedListings } from '../../services/featuredListings/featuredListingService'
@@ -33,6 +33,8 @@ function ActivityList({ users }: { users: UserProfile[] }) {
 
 export function AdminDashboard() {
   const [users, setUsers] = useState<UserProfile[]>([])
+  const [pendingProperties, setPendingProperties] = useState<PropertyDocument[]>([])
+  const [propertyRequestsLoading, setPropertyRequestsLoading] = useState(true)
   const [featuredPaymentCount, setFeaturedPaymentCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -42,6 +44,10 @@ export function AdminDashboard() {
     getPendingFeaturedListings()
       .then((requests) => setFeaturedPaymentCount(requests.length))
       .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+    getPendingProperties()
+      .then(setPendingProperties)
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .finally(() => setPropertyRequestsLoading(false))
   }, [])
 
   if (loading) return <Spinner label="Loading administrator overview" />
@@ -51,25 +57,52 @@ export function AdminDashboard() {
   const approved = owners.filter((user) => user.approvalStatus === 'approved').length
   const rejected = owners.filter((user) => user.approvalStatus === 'rejected').length
   const stats = [
-    { label: 'Registered students', value: students, icon: Users, tone: 'bg-blue-50 text-blue-700', detail: 'Student accounts' },
-    { label: 'Registered owners', value: owners.length, icon: Users, tone: 'bg-violet-50 text-violet-700', detail: 'All owner accounts' },
-    { label: 'Pending approvals', value: pending, icon: Clock3, tone: 'bg-amber-50 text-amber-700', detail: 'Awaiting your review' },
-    { label: 'Approved owners', value: approved, icon: ArrowUpRight, tone: 'bg-emerald-50 text-emerald-700', detail: 'Approved accounts' },
-    { label: 'Rejected owners', value: rejected, icon: ArrowDownRight, tone: 'bg-rose-50 text-rose-700', detail: 'Not approved' },
+    { label: 'Registered students', value: students, icon: Users, tone: 'bg-blue-50 text-blue-700', detail: 'Student accounts', to: '/admin/users' },
+    { label: 'Registered owners', value: owners.length, icon: Users, tone: 'bg-violet-50 text-violet-700', detail: 'All owner accounts', to: '/admin/users' },
+    { label: 'Pending approvals', value: pending, icon: Clock3, tone: 'bg-amber-50 text-amber-700', detail: 'Awaiting your review', to: '/admin/requests' },
+    { label: 'Approved owners', value: approved, icon: ArrowUpRight, tone: 'bg-emerald-50 text-emerald-700', detail: 'Approved accounts', to: '/admin/approved' },
+    { label: 'Rejected owners', value: rejected, icon: ArrowDownRight, tone: 'bg-rose-50 text-rose-700', detail: 'Not approved', to: '/admin/rejected' },
+    { label: 'Pending property requests', value: propertyRequestsLoading ? '…' : pendingProperties.length, icon: Building2, tone: 'bg-amber-50 text-amber-700', detail: 'Listings to review', to: '/admin/properties' },
   ]
 
   return (
     <>
-      <PageTitle eyebrow="Administrator workspace" title="Platform overview" description="Monitor registrations and review boarding owner account requests." action={<div className="flex flex-wrap gap-2"><Link to="/admin/featured-listings" className={secondaryButtonClass}>Featured payments ({featuredPaymentCount})</Link><Link to="/admin/requests" className={primaryButtonClass}>Review requests <Clock3 size={16} /></Link></div>} />
+      <PageTitle eyebrow="Administrator workspace" title="Platform overview" description="Monitor registrations and review owner and property submissions." action={<div className="flex flex-wrap gap-2"><Link to="/admin/featured-listings" className={secondaryButtonClass}>Featured payments ({featuredPaymentCount})</Link><Link to="/admin/properties" className={secondaryButtonClass}>Property requests ({pendingProperties.length})</Link><Link to="/admin/requests" className={primaryButtonClass}>Review requests <Clock3 size={16} /></Link></div>} />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {stats.map(({ label, value, icon: Icon, tone, detail }) => (
-          <div key={label} className="rounded-xl border border-slate-200 bg-white p-5">
+        {stats.map(({ label, value, icon: Icon, tone, detail, to }) => (
+          <Link key={label} to={to} className="rounded-xl border border-slate-200 bg-white p-5 transition hover:border-blue-200 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
             <div className="flex items-start justify-between"><div className="grid size-10 place-items-center rounded-lg bg-slate-50"><Icon size={19} className="text-[#183b63]" /></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone}`}>{detail}</span></div>
             <p className="mt-5 text-3xl font-bold tracking-tight text-slate-900">{value}</p><p className="mt-1 text-sm font-medium text-slate-600">{label}</p>
-          </div>
+          </Link>
         ))}
       </div>
+      <section className="mt-6 rounded-xl border border-slate-200 bg-white px-5 sm:px-7">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-5">
+          <div>
+            <h2 className="font-bold text-slate-900">Pending property requests</h2>
+            <p className="mt-1 text-xs text-slate-500">Property listings waiting for administrator review</p>
+          </div>
+          <Link to="/admin/properties" className="text-sm font-semibold text-[#183b63]">Review all ({pendingProperties.length}) →</Link>
+        </div>
+        {propertyRequestsLoading ? (
+          <p className="py-6 text-sm text-slate-500">Loading property requests…</p>
+        ) : pendingProperties.length === 0 ? (
+          <p className="py-6 text-center text-sm text-slate-500">There are no property submissions waiting for review.</p>
+        ) : (
+          <ul className="divide-y divide-slate-100">
+            {pendingProperties.slice(0, 5).map((property) => (
+              <li key={property.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-800">{property.propertyName}</p>
+                  <p className="mt-1 truncate text-xs text-slate-500">{property.location.city} · {property.location.address}</p>
+                </div>
+                <StatusPill tone="amber">Pending</StatusPill>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
       <section className="mt-6 rounded-xl border border-slate-200 bg-white px-5 sm:px-7">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-5"><div><h2 className="font-bold text-slate-900">Recent registration activity</h2><p className="mt-1 text-xs text-slate-500">Latest registered students and boarding owners</p></div><Link to="/admin/users" className="text-sm font-semibold text-[#183b63]">View all users →</Link></div>
         <ActivityList users={users} />
@@ -198,7 +231,7 @@ function PropertyRequestsTable({ properties, onReview }: { properties: PropertyD
               return (
                 <tr key={propertyId} className="align-top">
                   <td className="px-5 py-4"><p className="font-semibold text-slate-800">{property.propertyName}</p><p className="mt-1 text-xs capitalize text-slate-500">{property.propertyType.replaceAll('_', ' ')}</p></td>
-                  <td className="px-5 py-4 text-slate-600"><p>{property.location.city}, {property.location.district}</p><p className="mt-1 text-xs">{property.location.address}</p></td>
+                  <td className="px-5 py-4 text-slate-600"><p>{property.location.city}</p><p className="mt-1 text-xs">{property.location.address}</p></td>
                   <td className="break-all px-5 py-4 text-xs text-slate-500">{property.ownerId}</td>
                   <td className="px-5 py-4">
                     <div className="flex flex-wrap items-center gap-2">

@@ -2,6 +2,11 @@ import { getSupabaseClient } from '../supabase/config'
 import { fromDatabaseRow } from '../supabase/helpers'
 import type { PropertyReview } from '../../types/review'
 
+export interface PropertyRatingSummary {
+  averageRating: number
+  reviewCount: number
+}
+
 export async function getPropertyReviews(propertyId: string): Promise<PropertyReview[]> {
   const { data, error } = await (await getSupabaseClient())
     .from('reviews')
@@ -11,6 +16,33 @@ export async function getPropertyReviews(propertyId: string): Promise<PropertyRe
   if (error) throw error
   return (data ?? []).map((row) => fromDatabaseRow<PropertyReview>(row))
 }
+
+export async function getPropertyRatingSummaries(propertyIds: string[]): Promise<Record<string, PropertyRatingSummary>> {
+  if (propertyIds.length === 0) return {}
+  const { data, error } = await (await getSupabaseClient())
+    .from('reviews')
+    .select('property_id, rating')
+    .in('property_id', propertyIds)
+  if (error) throw error
+
+  const totals: Record<string, { ratingTotal: number; reviewCount: number }> = {}
+  for (const row of data ?? []) {
+    const current = totals[row.property_id] || { ratingTotal: 0, reviewCount: 0 }
+    current.ratingTotal += row.rating
+    current.reviewCount += 1
+    totals[row.property_id] = current
+  }
+
+  const summaries: Record<string, PropertyRatingSummary> = {}
+  for (const [propertyId, total] of Object.entries(totals)) {
+    summaries[propertyId] = {
+      averageRating: total.ratingTotal / total.reviewCount,
+      reviewCount: total.reviewCount,
+    }
+  }
+  return summaries
+}
+
 export async function savePropertyReview(input: {
   propertyId: string
   bookingId: string

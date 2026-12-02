@@ -32,6 +32,7 @@ export interface RoomDocument {
   genderPolicy: RoomGenderPolicy
   sharingArrangement: SharingArrangement
   facilities: RoomFacility[]
+  imageUrl?: string | null
   availabilityStatus: RoomAvailabilityStatus
   isActive: boolean
   createdAt: string | null
