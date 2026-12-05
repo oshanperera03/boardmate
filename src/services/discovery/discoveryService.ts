@@ -5,7 +5,7 @@ import type { RoomDocument } from '../../types/room'
 
 export async function getDiscoverableProperties(): Promise<PropertyDocument[]> {
   const { data, error } = await (await getSupabaseClient())
-    .from('properties')
+    .from('public_discoverable_properties')
     .select('*')
     .eq('approval_status', 'approved')
   if (error) throw error
@@ -25,7 +25,7 @@ export async function getAvailableRooms(): Promise<RoomDocument[]> {
 
 export async function getDiscoverableProperty(propertyId: string): Promise<PropertyDocument | null> {
   const { data, error } = await (await getSupabaseClient())
-    .from('properties')
+    .from('public_discoverable_properties')
     .select('*')
     .eq('id', propertyId)
     .eq('approval_status', 'approved')

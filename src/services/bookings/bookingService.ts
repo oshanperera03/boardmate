@@ -69,6 +69,153 @@ export async function cancelBooking(bookingId: string): Promise<void> {
   await callBookingRpc('student_cancel_booking', { target_booking_id: bookingId })
 }
 
+export async function requestVisit(bookingId: string, requestedVisitAt: string): Promise<void> {
+  await callBookingRpc('request_visit', {
+    target_booking_id: bookingId,
+    requested_visit_at: requestedVisitAt,
+  })
+}
+
+export async function acceptVisit(bookingId: string): Promise<void> {
+  await callBookingRpc('owner_accept_visit', { target_booking_id: bookingId })
+}
+
+export async function rescheduleVisit(bookingId: string, proposedVisitAt: string, reason = ''): Promise<void> {
+  await callBookingRpc('owner_reschedule_visit', {
+    target_booking_id: bookingId,
+    proposed_visit_at: proposedVisitAt,
+    reason: reason.trim(),
+  })
+}
+
+export async function markOwnerAbsent(bookingId: string, reason = ''): Promise<void> {
+  await callBookingRpc('owner_mark_visit_student_absent', {
+    target_booking_id: bookingId,
+    reason: reason.trim(),
+  })
+}
+
+export async function completeVisit(bookingId: string): Promise<void> {
+  await callBookingRpc('student_complete_visit', { target_booking_id: bookingId })
+}
+
+export async function extendDecisionPeriod(bookingId: string): Promise<void> {
+  await callBookingRpc('student_extend_decision', { target_booking_id: bookingId })
+}
+
+export async function acknowledgeFinancials(bookingId: string): Promise<void> {
+  await callBookingRpc('student_acknowledge_financials', { target_booking_id: bookingId })
+}
+
+export async function getVisibleOwnerContact(bookingId: string): Promise<Record<string, unknown>> {
+  const { data, error } = await (await getSupabaseClient()).rpc('get_visible_owner_contact', {
+    target_booking_id: bookingId,
+  })
+  if (error) throw error
+  return data && typeof data === 'object' ? data as Record<string, unknown> : {}
+}
+
+export interface BookingCommissionProofReviewItem {
+  booking: BookingDocument
+  propertyName: string
+  roomName: string
+  studentName: string
+  studentEmail: string
+  proofUrl: string | null
+}
+
+export async function uploadBookingCommissionProof(file: File, studentId: string): Promise<string> {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+    throw new Error('Upload a JPEG, PNG, or WebP payment screenshot.')
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error('The payment screenshot must be 5 MB or smaller.')
+  }
+  const client = await getSupabaseClient()
+  const { data: { user }, error: authError } = await client.auth.getUser()
+  if (authError) throw authError
+  if (!user || user.id !== studentId) throw new Error('You must be signed in as this student.')
+
+  const extension = file.type === 'image/jpeg' ? 'jpg' : file.type === 'image/png' ? 'png' : 'webp'
+  const objectPath = `${studentId}/${crypto.randomUUID()}.${extension}`
+  const { error } = await client.storage.from('booking-commission-proofs').upload(objectPath, file, {
+    contentType: file.type,
+    upsert: false,
+  })
+  if (error) throw error
+  return objectPath
+}
+
+export async function attachBookingCommissionProof(bookingId: string, proofPath: string): Promise<void> {
+  await callBookingRpc('attach_booking_commission_proof', {
+    target_booking_id: bookingId,
+    target_proof_path: proofPath,
+  })
+}
+
+export async function removeBookingCommissionProof(proofPath: string): Promise<void> {
+  const { error } = await (await getSupabaseClient())
+    .storage.from('booking-commission-proofs').remove([proofPath])
+  if (error) throw error
+}
+
+export async function getPendingBookingCommissionProofs(): Promise<BookingCommissionProofReviewItem[]> {
+  const client = await getSupabaseClient()
+  const { data: proofRows, error: proofError } = await client
+    .from('booking_commission_proofs')
+    .select('*')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+  if (proofError) throw proofError
+
+  const proofs = proofRows ?? []
+  if (proofs.length === 0) return []
+
+  const bookingIds = proofs.map((proof) => proof.booking_id)
+  const { data: bookingRows, error: bookingError } = await client
+    .from('bookings')
+    .select('*')
+    .in('id', bookingIds)
+  if (bookingError) throw bookingError
+
+  const bookings = (bookingRows ?? []).map(toBooking)
+  const propertyIds = [...new Set(bookings.map((booking) => booking.propertyId))]
+  const roomIds = [...new Set(bookings.map((booking) => booking.roomId))]
+  const names = await getBookingNames(propertyIds, roomIds)
+  const proofUrls = await Promise.all(proofs.map(async (proof) => {
+    const { data, error } = await client.storage
+      .from('booking-commission-proofs')
+      .createSignedUrl(proof.proof_path, 60 * 60)
+    if (error) return null
+    return data.signedUrl
+  }))
+
+  return proofs.flatMap((proof, index) => {
+    const booking = bookings.find((item) => item.id === proof.booking_id)
+    if (!booking) return []
+    return [{
+      booking,
+      propertyName: names.propertyNames[booking.propertyId] || 'Boarding property',
+      roomName: names.roomNames[booking.roomId] || 'Room',
+      studentName: booking.studentName,
+      studentEmail: booking.studentEmail,
+      proofUrl: proofUrls[index],
+    }]
+  })
+}
+
+export async function reviewBookingCommissionProof(
+  bookingId: string,
+  decision: 'approve' | 'reject',
+  reason = '',
+): Promise<void> {
+  await callBookingRpc('admin_review_booking_commission', {
+    target_booking_id: bookingId,
+    decision,
+    reason: reason.trim() || null,
+  })
+}
+
 export async function expireBooking(bookingId: string): Promise<void> {
   await callBookingRpc('owner_expire_booking', { target_booking_id: bookingId })
 }

@@ -4,9 +4,9 @@ import type { UserRole } from '../../types/user'
 import { Spinner } from '../common/UI'
 
 function homePath(role: UserRole, approvalStatus: string, accountStatus: string): string {
-  if (accountStatus === 'suspended') return role === 'owner' ? '/owner/status' : '/account-suspended'
+  if (accountStatus === 'suspended') return role === 'owner' ? '/owner/settings' : '/account-suspended'
   if (role === 'owner' && approvalStatus === 'pending') return '/owner'
-  if (role === 'owner' && approvalStatus === 'rejected') return '/owner/status'
+  if (role === 'owner' && approvalStatus === 'rejected') return '/owner/settings'
   if (role === 'admin') return '/admin'
   return role === 'student' ? '/student' : '/owner'
 }
@@ -16,7 +16,7 @@ export function ProtectedRoute({
   ownerGate,
 }: {
   role: UserRole
-  ownerGate?: 'approved' | 'dashboard' | 'status'
+  ownerGate?: 'approved' | 'dashboard' | 'settings'
 }) {
   const { authUser, profile, loading, profileError } = useAuth()
   const location = useLocation()
@@ -34,17 +34,16 @@ export function ProtectedRoute({
     )
   }
   if (profile.accountStatus === 'suspended') {
-    if (profile.role === 'owner' && ownerGate === 'status') return <Outlet />
-    return <Navigate to={profile.role === 'owner' ? '/owner/status' : '/account-suspended'} replace />
+    if (profile.role === 'owner' && ownerGate === 'settings') return <Outlet />
+    return <Navigate to={profile.role === 'owner' ? '/owner/settings' : '/account-suspended'} replace />
   }
   if (profile.role !== role) return <Navigate to={homePath(profile.role, profile.approvalStatus, profile.accountStatus)} replace />
   if (profile.role === 'owner') {
-    if (profile.approvalStatus === 'pending' && ownerGate !== 'dashboard' && ownerGate !== 'status') {
+    if (profile.approvalStatus === 'pending' && ownerGate !== 'dashboard' && ownerGate !== 'settings') {
       return <Navigate to="/owner" replace state={{ ownerApprovalNotice: true }} />
     }
-    if (profile.approvalStatus === 'rejected' && ownerGate !== 'status') return <Navigate to="/owner/status" replace />
+    if (profile.approvalStatus === 'rejected' && ownerGate !== 'settings') return <Navigate to="/owner/settings" replace />
     if (profile.approvalStatus === 'approved' && ownerGate === 'dashboard') return <Outlet />
-    if (!profile.approvalStatus || profile.approvalStatus === 'not_required') return <Navigate to="/owner/status" replace />
   }
   return <Outlet />
 }

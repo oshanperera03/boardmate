@@ -2,5 +2,6 @@ export {
   OwnerDashboard,
   OwnerPropertiesPage,
   OwnerPropertyFormPage,
-  OwnerStatusPage,
+  OwnerProfilePage,
+  OwnerSettingsPage,
 } from '../shared/RolePages'

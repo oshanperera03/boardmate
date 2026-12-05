@@ -35,8 +35,11 @@ function validateRoomInput(input: RoomInput): void {
   if (!Number.isInteger(input.currentOccupants) || input.currentOccupants < 0 || input.currentOccupants > input.maximumOccupants) {
     throw new Error('Current occupants must be between 0 and the maximum capacity.')
   }
-  if (input.monthlyPrice < 0 || input.advancePayment < 0 || input.additionalCharges < 0) {
+  if (input.monthlyPrice < 0 || input.advancePayment < 0) {
     throw new Error('Prices cannot be negative.')
+  }
+  if (!Number.isInteger(input.advanceMonthsRequired) || input.advanceMonthsRequired < 1) {
+    throw new Error('Advance period must be at least 1 month.')
   }
 }
 
@@ -88,7 +91,11 @@ export async function createRoom(input: RoomInput): Promise<string> {
       room_type: input.roomType,
       monthly_price: input.monthlyPrice,
       advance_payment: input.advancePayment,
-      additional_charges: input.additionalCharges,
+      advance_months_required: input.advanceMonthsRequired,
+      gross_advance_rent: input.monthlyPrice * input.advanceMonthsRequired,
+      additional_payment_conditions: input.additionalPaymentConditions.trim(),
+      commission_agreement_version: '1.0',
+      commission_agreement_accepted_at: new Date().toISOString(),
       utilities_included: input.utilitiesIncluded,
       maximum_occupants: input.maximumOccupants,
       current_occupants: input.currentOccupants,
@@ -118,7 +125,11 @@ export async function updateRoom(roomId: string, input: RoomInput, temporarilyUn
       room_type: input.roomType,
       monthly_price: input.monthlyPrice,
       advance_payment: input.advancePayment,
-      additional_charges: input.additionalCharges,
+      advance_months_required: input.advanceMonthsRequired,
+      gross_advance_rent: input.monthlyPrice * input.advanceMonthsRequired,
+      additional_payment_conditions: input.additionalPaymentConditions.trim(),
+      commission_agreement_version: '1.0',
+      commission_agreement_accepted_at: new Date().toISOString(),
       utilities_included: input.utilitiesIncluded,
       maximum_occupants: input.maximumOccupants,
       current_occupants: input.currentOccupants,

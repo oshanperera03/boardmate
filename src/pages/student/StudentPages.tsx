@@ -1,5 +1,5 @@
 export {
-  ProfilePage,
+  StudentProfilePage,
   StudentDashboard,
   StudentSettingsPage,
 } from '../shared/RolePages'

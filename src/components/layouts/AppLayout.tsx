@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Settings,
   Shield,
   Sparkles,
   Users,
@@ -70,6 +71,7 @@ export function AppLayout() {
         { to: '/admin/requests', label: 'Approval requests', icon: ClipboardList },
         { to: '/admin/properties', label: 'Property approvals', icon: Building2 },
         { to: '/admin/featured-listings', label: 'Property promotion approvals', icon: Sparkles },
+        { to: '/admin/booking-payments', label: 'Booking payment approvals', icon: ClipboardList },
         { to: '/admin/users', label: 'Registered users', icon: Users },
         { to: '/admin/approved', label: 'Approved owners', icon: CheckCircle2 },
         { to: '/admin/rejected', label: 'Rejected owners', icon: Building2 },
@@ -83,11 +85,10 @@ export function AppLayout() {
           { to: '/owner/rooms', label: 'Room management', icon: Building2 },
           { to: '/owner/featured', label: 'Promote a property', icon: Sparkles },
           { to: '/owner/bookings', label: 'Booking management', icon: ClipboardList },
-          { to: '/owner/notifications', label: 'Notifications', icon: Bell },
           { to: '/owner/profile', label: 'Profile', icon: CircleUserRound },
-          { to: '/owner/status', label: 'Account status', icon: Shield },
+          { to: '/owner/settings', label: 'Settings', icon: Settings },
           ]
-        : [{ to: '/owner/status', label: 'Account status', icon: Shield }]
+        : [{ to: '/owner/settings', label: 'Settings', icon: Settings }]
       : [
           { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/student/search', label: 'Find accommodation', icon: Building2 },
@@ -175,7 +176,7 @@ export function AppLayout() {
                           setNotificationsOpen(false)
                           if (notification.type === 'featured_property_payment' || notification.type === 'featured_listing_payment') navigate('/admin/featured-listings')
                           else if (notification.bookingId || notification.relatedBookingId) navigate(role === 'owner' ? '/owner/bookings' : '/student/bookings')
-                          else navigate(role === 'owner' ? '/owner/notifications' : role === 'admin' ? '/admin' : '/student/notifications')
+                          else navigate(role === 'owner' ? '/owner' : role === 'admin' ? '/admin' : '/student/notifications')
                         }}
                         className={`block w-full border-b border-slate-100 px-4 py-3 text-left ${notification.isRead ? 'bg-white' : 'bg-blue-50/60'}`}
                       >

@@ -13,6 +13,7 @@ const AdminDashboard = lazy(() => import('./pages/admin/AdminPages').then((modul
 const OwnerRequestsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnerRequestsPage })))
 const PropertyRequestsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.PropertyRequestsPage })))
 const FeaturedListingApprovalsPage = lazy(() => import('./pages/admin/FeaturedListingApprovalsPage').then((module) => ({ default: module.FeaturedListingApprovalsPage })))
+const BookingCommissionApprovalsPage = lazy(() => import('./pages/admin/BookingCommissionApprovalsPage').then((module) => ({ default: module.BookingCommissionApprovalsPage })))
 const OwnerDetailsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnerDetailsPage })))
 const RegisteredUsersPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.RegisteredUsersPage })))
 const OwnersListPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnersListPage })))
@@ -22,13 +23,15 @@ const StudentSettingsPage = lazy(() => import('./pages/student/StudentPages').th
 const StudentSearchPage = lazy(() => import('./pages/student/DiscoveryPages').then((module) => ({ default: module.StudentSearchPage })))
 const StudentPropertyDetailsPage = lazy(() => import('./pages/student/DiscoveryPages').then((module) => ({ default: module.StudentPropertyDetailsPage })))
 const StudentBookingsPage = lazy(() => import('./pages/shared/BookingPages').then((module) => ({ default: module.StudentBookingsPage })))
-const ProfilePage = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.ProfilePage })))
+const BookingRequestPage = lazy(() => import('./pages/shared/BookingPages').then((module) => ({ default: module.BookingRequestPage })))
+const StudentProfilePage = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.StudentProfilePage })))
 
 const OwnerDashboard = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerDashboard })))
-const OwnerStatusPage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerStatusPage })))
 const OwnerPropertiesPage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerPropertiesPage })))
 const FeaturedListingPage = lazy(() => import('./pages/owner/FeaturedListingPage').then((module) => ({ default: module.FeaturedListingPage })))
 const OwnerPropertyFormPage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerPropertyFormPage })))
+const OwnerProfilePage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerProfilePage })))
+const OwnerSettingsPage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerSettingsPage })))
 const OwnerRoomsPage = lazy(() => import('./pages/owner/RoomPages').then((module) => ({ default: module.OwnerRoomsPage })))
 const RoomFormPage = lazy(() => import('./pages/owner/RoomPages').then((module) => ({ default: module.RoomFormPage })))
 const RoomDetailsPage = lazy(() => import('./pages/owner/RoomPages').then((module) => ({ default: module.RoomDetailsPage })))
@@ -60,15 +63,17 @@ export default function App() {
       </Route>
       <Route path="/account-suspended" element={<AccountSuspendedPage />} />
       <Route path="/owner/pending" element={<Navigate to="/owner" replace />} />
+      <Route path="/owner/status" element={<Navigate to="/owner/settings" replace />} />
 
       <Route element={<ProtectedRoute role="student" />}>
         <Route element={<AppLayout />}>
           <Route path="/student" element={<StudentDashboard />} />
           <Route path="/student/search" element={<StudentSearchPage />} />
           <Route path="/student/properties/:propertyId" element={<StudentPropertyDetailsPage />} />
+          <Route path="/student/properties/:propertyId/book/:roomId" element={<BookingRequestPage />} />
           <Route path="/student/bookings" element={<StudentBookingsPage />} />
           <Route path="/student/notifications" element={<NotificationsPage />} />
-          <Route path="/student/profile" element={<ProfilePage />} />
+          <Route path="/student/profile" element={<StudentProfilePage />} />
           <Route path="/student/settings" element={<StudentSettingsPage />} />
         </Route>
       </Route>
@@ -78,9 +83,9 @@ export default function App() {
           <Route path="/owner" element={<OwnerDashboard />} />
         </Route>
       </Route>
-      <Route element={<ProtectedRoute role="owner" ownerGate="status" />}>
+      <Route element={<ProtectedRoute role="owner" ownerGate="settings" />}>
         <Route element={<AppLayout />}>
-          <Route path="/owner/status" element={<OwnerStatusPage />} />
+          <Route path="/owner/settings" element={<OwnerSettingsPage />} />
         </Route>
       </Route>
       <Route element={<ProtectedRoute role="owner" ownerGate="approved" />}>
@@ -93,8 +98,8 @@ export default function App() {
           <Route path="/owner/rooms/:roomId" element={<RoomDetailsPage />} />
           <Route path="/owner/rooms/:roomId/edit" element={<RoomFormPage />} />
           <Route path="/owner/bookings" element={<OwnerBookingsPage />} />
-          <Route path="/owner/notifications" element={<NotificationsPage />} />
-          <Route path="/owner/profile" element={<ProfilePage owner />} />
+          <Route path="/owner/profile" element={<OwnerProfilePage />} />
+          <Route path="/owner/profile/:propertyId" element={<StudentPropertyDetailsPage ownerPreview />} />
         </Route>
       </Route>
 
@@ -104,6 +109,7 @@ export default function App() {
           <Route path="/admin/requests" element={<OwnerRequestsPage />} />
           <Route path="/admin/properties" element={<PropertyRequestsPage />} />
           <Route path="/admin/featured-listings" element={<FeaturedListingApprovalsPage />} />
+          <Route path="/admin/booking-payments" element={<BookingCommissionApprovalsPage />} />
           <Route path="/admin/owners/:uid" element={<OwnerDetailsPage />} />
           <Route path="/admin/users" element={<RegisteredUsersPage />} />
           <Route path="/admin/approved" element={<OwnersListPage status="approved" />} />

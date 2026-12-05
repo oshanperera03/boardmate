@@ -17,5 +17,9 @@ export function getAppErrorMessage(error: unknown): string {
     'permission-denied': 'You do not have permission to perform this action.',
   }
   if (code in messages) return messages[code]
-  return error instanceof Error ? error.message : 'Something went wrong. Please try again.'
+  if (error instanceof Error) return error.message
+  if (typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string') {
+    return error.message
+  }
+  return 'Something went wrong. Please try again.'
 }

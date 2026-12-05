@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { PageTitle, Alert, Field, primaryButtonClass, secondaryButtonClass, StatusPill } from '../../components/common/UI'
+import { PageTitle, Alert, Field, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
 import { campusOptions } from '../../constants/campuses'
 import { useAuth } from '../../contexts/AuthContext'
 import { logout, requestPasswordReset } from '../../services/auth/authService'
@@ -161,7 +161,7 @@ export function StudentDashboard() {
         </div>
       </section>
       <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-800">Keep your details up to date</p><p className="mt-1 text-sm leading-6 text-slate-500">Your contact information helps us keep your account accurate.</p><Link to="/student/profile" className="mt-3 inline-block text-sm font-semibold text-[#183b63]">Edit profile →</Link></div>
+        <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-800">Keep your details up to date</p><p className="mt-1 text-sm leading-6 text-slate-500">Your contact information helps us keep your account accurate.</p><Link to="/student/settings" className="mt-3 inline-block text-sm font-semibold text-[#183b63]">Edit profile →</Link></div>
         <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-800">My bookings</p><p className="mt-1 text-sm leading-6 text-slate-500">View your request status, cancellations and owner decisions.</p><Link to="/student/bookings" className="mt-3 inline-block text-sm font-semibold text-[#183b63]">Open bookings →</Link></div>
         <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-800">Account security</p><p className="mt-1 text-sm leading-6 text-slate-500">Manage your sign-in and password settings.</p><Link to="/student/settings" className="mt-3 inline-block text-sm font-semibold text-[#183b63]">Account settings →</Link></div>
       </div>
@@ -169,8 +169,11 @@ export function StudentDashboard() {
   )
 }
 
-export function ProfilePage({ owner = false }: { owner?: boolean }) {
+export function OwnerSettingsPage() {
   const { profile, refreshProfile } = useAuth()
+  const rejected = profile?.approvalStatus === 'rejected'
+  const suspended = profile?.accountStatus === 'suspended'
+  const approved = profile?.approvalStatus === 'approved' && !suspended
   const [fullName, setFullName] = useState(profile?.fullName || '')
   const [phoneNumber, setPhoneNumber] = useState(profile?.phoneNumber || '')
   const [busy, setBusy] = useState(false)
@@ -199,8 +202,28 @@ export function ProfilePage({ owner = false }: { owner?: boolean }) {
 
   return (
     <>
-      <PageTitle eyebrow={owner ? 'Owner workspace' : 'Student workspace'} title="Your profile" description="Keep your contact details up to date. Your email address is managed through your sign-in account." />
+      <PageTitle eyebrow="Owner workspace" title="Settings" description="Manage your account details and check your owner account status." />
+      <div className={`mb-6 max-w-3xl rounded-2xl border bg-white p-5 sm:p-7 ${suspended || rejected ? 'border-rose-200' : approved ? 'border-emerald-200' : 'border-amber-200'}`}>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-4">
+            <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${suspended || rejected ? 'bg-rose-50 text-rose-700' : approved ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>
+              {suspended || rejected ? <ShieldAlert size={23} /> : approved ? <BadgeCheck size={23} /> : <Clock3 size={23} />}
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-lg font-bold text-slate-900">{suspended ? 'This account has been suspended' : rejected ? 'Your registration was not approved' : approved ? 'Your account is approved' : 'Your request is awaiting review'}</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-500">{suspended ? 'Access to owner features is disabled. Please contact the platform administrator for assistance.' : rejected ? 'Your account cannot access owner features. Review the administrator’s note below or contact support if you have questions.' : approved ? 'Your owner account is approved. You can create property listings, manage rooms, and respond to booking requests.' : 'Your owner account is under review. Owner actions will be available after an administrator approves your account.'}</p>
+              {rejected && profile?.rejectionReason && <div className="mt-4 rounded-lg bg-rose-50 p-4"><p className="text-xs font-bold uppercase tracking-wider text-rose-800">Administrator’s reason</p><p className="mt-1 text-sm leading-6 text-rose-900">{profile.rejectionReason}</p></div>}
+              <div className="mt-5 flex flex-wrap gap-3">
+                {approved && <Link to="/owner/profile" className={secondaryButtonClass}>Review my profile</Link>}
+                <a href="mailto:support@boardmate.lk" className={secondaryButtonClass}>Contact support</a>
+              </div>
+            </div>
+          </div>
+          <StatusPill tone={suspended || rejected ? 'red' : approved ? 'green' : 'amber'}>{suspended ? 'Suspended' : profile?.approvalStatus || 'Unknown'}</StatusPill>
+        </div>
+      </div>
       <div className="max-w-2xl rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
+        <h2 className="mb-5 text-lg font-bold text-slate-900">Account details</h2>
         <form className="grid gap-5" onSubmit={submit}>
           {error && <Alert>{error}</Alert>}
           {message && <Alert type="success">{message}</Alert>}
@@ -214,11 +237,161 @@ export function ProfilePage({ owner = false }: { owner?: boolean }) {
   )
 }
 
-export function StudentSettingsPage() {
+export function OwnerProfilePage() {
   const { profile } = useAuth()
+  const [properties, setProperties] = useState<PropertyDocument[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    if (!profile?.uid) return
+    void getOwnerProperties(profile.uid)
+      .then(setProperties)
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .finally(() => setLoading(false))
+  }, [profile?.uid])
+
+  const statusTone = { pending: 'amber', approved: 'green', rejected: 'red' } as const
+
+  return (
+    <>
+      <PageTitle
+        eyebrow="Owner workspace"
+        title="Student-facing profile"
+        description="Preview your property pages exactly as students see them."
+        action={<Link to="/owner/settings" className={secondaryButtonClass}>Account settings</Link>}
+      />
+      {error && <div className="mb-5"><Alert>{error}</Alert></div>}
+      {loading ? (
+        <Spinner label="Loading your profile" />
+      ) : properties.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+          <Building2 className="mx-auto text-slate-400" size={30} />
+          <h2 className="mt-4 text-xl font-bold text-slate-900">No properties to preview</h2>
+          <p className="mt-2 text-sm text-slate-500">Add a property to see its student-facing page here.</p>
+          <Link to="/owner/properties/new" className={`${primaryButtonClass} mt-5`}><Plus size={16} /> Add New Property</Link>
+        </div>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2">
+          {properties.map((property) => (
+            <article key={property.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              {property.images[0]
+                ? <img src={property.images[0]} alt={property.propertyName} className="h-48 w-full object-cover" />
+                : <div className="grid h-48 place-items-center bg-slate-100 text-slate-500"><Building2 size={36} /></div>}
+              <div className="p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900">{property.propertyName}</h2>
+                    <p className="mt-1 text-sm text-slate-500">{property.location.city}</p>
+                  </div>
+                  <StatusPill tone={statusTone[property.approvalStatus]}>{property.approvalStatus}</StatusPill>
+                </div>
+                <p className="mt-3 text-sm text-slate-600">
+                  {property.approvalStatus === 'approved'
+                    ? 'This property is visible to students.'
+                    : `Students cannot see this property while it is ${property.approvalStatus}.`}
+                </p>
+                <Link to={`/owner/profile/${property.id}`} className={`${primaryButtonClass} mt-5`}>
+                  Preview student page
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+export function StudentProfilePage() {
+  const { profile } = useAuth()
+
+  if (!profile) return <Alert>Your account profile could not be loaded.</Alert>
+
+  const joinedDate = profile.createdAt
+    ? new Date(profile.createdAt).toLocaleDateString('en-LK', { year: 'numeric', month: 'long', day: 'numeric' })
+    : 'Not available'
+
+  return (
+    <>
+      <PageTitle
+        eyebrow="Student workspace"
+        title="My profile"
+        description="View your BoardMate student account information."
+        action={<Link to="/student/settings" className={secondaryButtonClass}>Edit profile</Link>}
+      />
+      <div className="grid max-w-4xl gap-5 lg:grid-cols-[0.7fr_1.3fr]">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
+          <div className="mx-auto grid size-24 place-items-center rounded-full bg-blue-50 text-3xl font-bold text-[#183b63]">
+            {profile.fullName.charAt(0).toUpperCase()}
+          </div>
+          <h2 className="mt-4 text-xl font-bold text-slate-900">{profile.fullName}</h2>
+          <p className="mt-1 text-sm capitalize text-slate-500">Student account</p>
+          <div className="mt-4 flex justify-center">
+            <StatusPill tone={profile.accountStatus === 'active' ? 'green' : 'red'}>
+              {profile.accountStatus === 'active' ? 'Active account' : 'Suspended'}
+            </StatusPill>
+          </div>
+        </section>
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
+          <h2 className="text-lg font-bold text-slate-900">Profile details</h2>
+          <dl className="mt-5 divide-y divide-slate-100">
+            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
+              <dt className="text-sm text-slate-500">Full name</dt>
+              <dd className="text-sm font-semibold text-slate-900">{profile.fullName}</dd>
+            </div>
+            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
+              <dt className="text-sm text-slate-500">Email address</dt>
+              <dd className="break-all text-sm font-semibold text-slate-900">{profile.email}</dd>
+            </div>
+            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
+              <dt className="text-sm text-slate-500">Mobile number</dt>
+              <dd className="text-sm font-semibold text-slate-900">{profile.phoneNumber || 'Not provided'}</dd>
+            </div>
+            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
+              <dt className="text-sm text-slate-500">Account role</dt>
+              <dd className="text-sm font-semibold capitalize text-slate-900">{profile.role}</dd>
+            </div>
+            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
+              <dt className="text-sm text-slate-500">Member since</dt>
+              <dd className="text-sm font-semibold text-slate-900">{joinedDate}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
+    </>
+  )
+}
+
+export function StudentSettingsPage() {
+  const { profile, refreshProfile } = useAuth()
+  const [fullName, setFullName] = useState(profile?.fullName || '')
+  const [phoneNumber, setPhoneNumber] = useState(profile?.phoneNumber || '')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+    const phone = phoneNumber.replace(/[\s()-]/g, '')
+    if (!fullName.trim()) return setError('Enter your full name.')
+    if (!sriLankanPhonePattern.test(phone)) return setError('Enter a valid Sri Lankan mobile number.')
+    if (!profile) return setError('Your account profile could not be loaded.')
+    setBusy(true)
+    try {
+      await updateOwnProfile(profile.uid, fullName.trim(), phone)
+      await refreshProfile()
+      setFullName(fullName.trim())
+      setPhoneNumber(phone)
+      setMessage('Your profile has been updated.')
+    } catch (issue) {
+      setError(getAppErrorMessage(issue))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function resetPassword() {
     if (!profile?.email) return
@@ -237,18 +410,29 @@ export function StudentSettingsPage() {
 
   return (
     <>
-      <PageTitle eyebrow="Student workspace" title="Account settings" description="Manage your account sign-in and security." />
-      <div className="max-w-2xl divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-5 sm:px-7">
-        {error && <div className="pt-5"><Alert>{error}</Alert></div>}
-        {message && <div className="pt-5"><Alert type="success">{message}</Alert></div>}
-        <div className="flex flex-wrap items-center justify-between gap-4 py-5">
-          <div className="flex items-start gap-3"><span className="grid size-10 place-items-center rounded-lg bg-blue-50 text-[#2b65a0]"><Mail size={18} /></span><div><p className="text-sm font-semibold text-slate-800">Email address</p><p className="mt-1 text-sm text-slate-500">{profile?.email}</p></div></div>
-          <StatusPill tone="green">Verified</StatusPill>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-4 py-5">
-          <div><p className="text-sm font-semibold text-slate-800">Password</p><p className="mt-1 text-sm text-slate-500">Request a secure password reset link by email.</p></div>
-          <button onClick={resetPassword} className={secondaryButtonClass} disabled={busy}>{busy ? 'Sending…' : 'Reset password'}</button>
-        </div>
+      <PageTitle eyebrow="Student workspace" title="Account settings" description="Update your profile details and manage account security." />
+      <div className="grid max-w-4xl gap-5">
+        <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
+          <h2 className="text-lg font-bold text-slate-900">Profile details</h2>
+          <form className="mt-5 grid max-w-2xl gap-5" onSubmit={saveProfile}>
+            {error && <Alert>{error}</Alert>}
+            {message && <Alert type="success">{message}</Alert>}
+            <Field label="Full name" autoComplete="name" value={fullName} onChange={(event) => setFullName(event.target.value)} required maxLength={100} />
+            <Field label="Email address" type="email" value={profile?.email || ''} disabled />
+            <Field label="Sri Lankan mobile number" type="tel" autoComplete="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} required />
+            <div><button className={primaryButtonClass} disabled={busy}>{busy ? 'Saving…' : 'Save changes'}</button></div>
+          </form>
+        </section>
+        <section className="max-w-4xl divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-5 sm:px-7">
+          <div className="flex flex-wrap items-center justify-between gap-4 py-5">
+            <div className="flex items-start gap-3"><span className="grid size-10 place-items-center rounded-lg bg-blue-50 text-[#2b65a0]"><Mail size={18} /></span><div><p className="text-sm font-semibold text-slate-800">Email address</p><p className="mt-1 text-sm text-slate-500">{profile?.email}</p></div></div>
+            <StatusPill tone="green">Verified</StatusPill>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-4 py-5">
+            <div><p className="text-sm font-semibold text-slate-800">Password</p><p className="mt-1 text-sm text-slate-500">Request a secure password reset link by email.</p></div>
+            <button onClick={resetPassword} className={secondaryButtonClass} disabled={busy}>{busy ? 'Sending…' : 'Reset password'}</button>
+          </div>
+        </section>
       </div>
     </>
   )
@@ -352,32 +536,6 @@ export function OwnerDashboard() {
               <Link className={primaryButtonClass} to="/owner/properties/new">Add New Property <Plus size={16} /></Link>
               <Link className={secondaryButtonClass} to="/owner/rooms">Manage rooms</Link>
               <Link className={secondaryButtonClass} to="/owner/properties">My Properties</Link>
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
-  )
-}
-
-export function OwnerStatusPage() {
-  const { profile } = useAuth()
-  const rejected = profile?.approvalStatus === 'rejected'
-  const suspended = profile?.accountStatus === 'suspended'
-  const approved = profile?.approvalStatus === 'approved' && !suspended
-  return (
-    <>
-      <PageTitle eyebrow="Owner workspace" title="Account status" description="Here is the current status of your boarding owner account." action={<StatusPill tone={suspended || rejected ? 'red' : approved ? 'green' : 'amber'}>{suspended ? 'Suspended' : profile?.approvalStatus || 'Unknown'}</StatusPill>} />
-      <div className={`max-w-3xl rounded-2xl border bg-white p-6 sm:p-9 ${suspended || rejected ? 'border-rose-200' : approved ? 'border-emerald-200' : 'border-amber-200'}`}>
-        <div className="flex items-start gap-4">
-          <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${suspended || rejected ? 'bg-rose-50 text-rose-700' : approved ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}>{suspended || rejected ? <ShieldAlert size={23} /> : approved ? <BadgeCheck size={23} /> : <Clock3 size={23} />}</span>
-          <div className="min-w-0">
-            <h2 className="text-lg font-bold text-slate-900">{suspended ? 'This account has been suspended' : rejected ? 'Your registration was not approved' : approved ? 'Your account is approved' : 'Your request is awaiting review'}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">{suspended ? 'Access to owner features is disabled. Please contact the platform administrator for assistance.' : rejected ? 'Your account cannot access owner features. Review the administrator’s note below or contact support if you have questions.' : approved ? 'Your owner account is approved. You can now create property listings, manage rooms, and respond to booking requests from your dashboard.' : 'Your owner account is under review. You can explore the dashboard, but owner actions are locked until an administrator approves your account.'}</p>
-            {rejected && profile?.rejectionReason && <div className="mt-4 rounded-lg bg-rose-50 p-4"><p className="text-xs font-bold uppercase tracking-wider text-rose-800">Administrator’s reason</p><p className="mt-1 text-sm leading-6 text-rose-900">{profile.rejectionReason}</p></div>}
-            <div className="mt-5 flex flex-wrap gap-3">
-              {approved && <Link to="/owner/profile" className={secondaryButtonClass}>Review my profile</Link>}
-              <a href="mailto:support@boardmate.lk" className={secondaryButtonClass}>Contact support</a>
             </div>
           </div>
         </div>

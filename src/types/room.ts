@@ -24,7 +24,11 @@ export interface RoomDocument {
   roomType: RoomType
   monthlyPrice: number
   advancePayment: number
-  additionalCharges: number
+  advanceMonthsRequired: number
+  grossAdvanceRent: number
+  additionalPaymentConditions: string
+  commissionAgreementVersion: string | null
+  commissionAgreementAcceptedAt: string | null
   utilitiesIncluded: boolean
   maximumOccupants: number
   currentOccupants: number
@@ -39,4 +43,16 @@ export interface RoomDocument {
   updatedAt: string | null
 }
 
-export type RoomInput = Omit<RoomDocument, 'id' | 'ownerId' | 'availableSpaces' | 'availabilityStatus' | 'createdAt' | 'updatedAt' | 'isActive'>
+export type RoomInput = Omit<
+  RoomDocument,
+  | 'id'
+  | 'ownerId'
+  | 'availableSpaces'
+  | 'availabilityStatus'
+  | 'createdAt'
+  | 'updatedAt'
+  | 'isActive'
+  | 'grossAdvanceRent'
+  | 'commissionAgreementVersion'
+  | 'commissionAgreementAcceptedAt'
+>

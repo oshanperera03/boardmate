@@ -295,7 +295,7 @@ export function LoginPage({ admin = false, owner = false }: { admin?: boolean; o
   }
   if (authUser && !profile) return <Spinner label="Loading your account" />
   if (authUser && profile) {
-    return <Navigate to={profile.role === 'admin' ? '/admin' : profile.role === 'owner' ? (profile.accountStatus === 'suspended' || profile.approvalStatus === 'rejected' ? '/owner/status' : '/owner') : profile.accountStatus === 'suspended' ? '/account-suspended' : '/student'} replace />
+    return <Navigate to={profile.role === 'admin' ? '/admin' : profile.role === 'owner' ? (profile.accountStatus === 'suspended' || profile.approvalStatus === 'rejected' ? '/owner/settings' : '/owner') : profile.accountStatus === 'suspended' ? '/account-suspended' : '/student'} replace />
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {

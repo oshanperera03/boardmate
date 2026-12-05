@@ -8,6 +8,8 @@ import { getStudentBookings } from '../../services/bookings/bookingService'
 import { getAvailableRooms, getAvailableRoomsForProperty, getDiscoverableProperties, getDiscoverableProperty } from '../../services/discovery/discoveryService'
 import { getFeaturedPropertyIds } from '../../services/featuredListings/featuredListingService'
 import { getPropertyRatingSummaries, getPropertyReviews, savePropertyReview } from '../../services/reviews/reviewService'
+import { getOwnerProperties } from '../../services/properties/propertyService'
+import { getOwnerRooms } from '../../services/rooms/roomService'
 import type { PropertyRatingSummary } from '../../services/reviews/reviewService'
 import type { PropertyReview } from '../../types/review'
 import type { BookingDocument } from '../../types/booking'
@@ -16,7 +18,6 @@ import type { RoomAvailabilityStatus, RoomDocument, RoomFacility, RoomGenderPoli
 import { haversineDistanceKm } from '../../utils/distance'
 import { formatCampusDistanceRange, formatNearbyCampusDistances, getCampusDistanceRange, getNearbyCampusNames } from '../../utils/propertyLocation'
 import { getAppErrorMessage } from '../../utils/validation'
-import { BookingRequestForm } from '../shared/BookingPages'
 
 const campuses = [
   { value: 'SLIIT Malabe', label: 'SLIIT Malabe', latitude: 6.9147, longitude: 79.9724 },
@@ -321,7 +322,7 @@ export function StudentSearchPage() {
   )
 }
 
-export function StudentPropertyDetailsPage() {
+export function StudentPropertyDetailsPage({ ownerPreview = false }: { ownerPreview?: boolean }) {
   const { profile } = useAuth()
   const { propertyId } = useParams()
   const [property, setProperty] = useState<PropertyDocument | null>(null)
@@ -330,8 +331,6 @@ export function StudentPropertyDetailsPage() {
   const [bookings, setBookings] = useState<BookingDocument[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [selectedRoom, setSelectedRoom] = useState<RoomDocument | null>(null)
-  const [bookingMessage, setBookingMessage] = useState('')
   const [rating, setRating] = useState(0)
   const [reviewText, setReviewText] = useState('')
   const [reviewError, setReviewError] = useState('')
@@ -342,13 +341,22 @@ export function StudentPropertyDetailsPage() {
     if (!profile?.uid || !propertyId) return
     void (async () => {
       try {
-        const propertyItem = await getDiscoverableProperty(propertyId)
+        const propertyItem = ownerPreview
+          ? (await getOwnerProperties(profile.uid)).find((item) => item.id === propertyId) ?? null
+          : await getDiscoverableProperty(propertyId)
         setProperty(propertyItem)
         if (!propertyItem) return
         const [roomItems, reviewItems, bookingItems] = await Promise.all([
-          getAvailableRoomsForProperty(propertyId),
+          ownerPreview
+            ? getOwnerRooms(profile.uid).then((items) => items.filter((room) =>
+                room.propertyId === propertyId
+                && room.isActive
+                && room.availableSpaces > 0
+                && ['available', 'partially_available'].includes(room.availabilityStatus),
+              ))
+            : getAvailableRoomsForProperty(propertyId),
           getPropertyReviews(propertyId),
-          getStudentBookings(profile.uid),
+          ownerPreview ? Promise.resolve([] as BookingDocument[]) : getStudentBookings(profile.uid),
         ])
         setRooms(roomItems)
         setReviews(reviewItems)
@@ -364,7 +372,7 @@ export function StudentPropertyDetailsPage() {
         setLoading(false)
       }
     })()
-  }, [profile?.uid, propertyId])
+  }, [ownerPreview, profile?.uid, propertyId])
 
   const completedBookings = bookings.filter((booking) =>
     booking.propertyId === propertyId && booking.bookingStatus === 'completed' && booking.paymentConfirmed === true,
@@ -410,15 +418,17 @@ export function StudentPropertyDetailsPage() {
   if (!property) return <Alert>This property is not available.</Alert>
   return (
     <>
-      {bookingMessage && <div className="mb-5"><Alert type="success">{bookingMessage}</Alert></div>}
+      {ownerPreview && property.approvalStatus !== 'approved' && (
+        <div className="mb-5"><Alert type="info">This listing is not currently visible to students because its approval status is {property.approvalStatus}.</Alert></div>
+      )}
       <PageTitle
-        eyebrow="Student workspace"
+        eyebrow={ownerPreview ? 'Student view preview' : 'Student workspace'}
         title={property.propertyName}
-        description="Approved boarding property details and rooms currently accepting occupants."
+        description={ownerPreview ? 'This is how students see your approved property listing.' : 'Approved boarding property details and rooms currently accepting occupants.'}
         action={
           <div className="flex flex-wrap gap-2">
             <a href="#property-reviews" className={secondaryButtonClass}>Read reviews ({reviews.length})</a>
-            <Link to="/student/search" className={secondaryButtonClass}>Back to search</Link>
+            <Link to={ownerPreview ? '/owner/profile' : '/student/search'} className={secondaryButtonClass}>{ownerPreview ? 'Back to my profile' : 'Back to search'}</Link>
           </div>
         }
       />
@@ -477,14 +487,16 @@ export function StudentPropertyDetailsPage() {
           </dl>
           <div className="mt-6 border-t border-slate-100 pt-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="font-bold text-slate-900">Rate this property</h3>
+              <h3 className="font-bold text-slate-900">{ownerPreview ? 'Reviews' : 'Rate this property'}</h3>
               <div className="flex items-center gap-2" aria-label={reviews.length ? `Rated ${averageRating.toFixed(1)} out of 5 from ${reviews.length} reviews` : 'No reviews yet'}>
                 <Star size={17} className="fill-amber-400 text-amber-400" />
                 <span className="font-bold text-slate-900">{reviews.length ? averageRating.toFixed(1) : '—'}</span>
                 <span className="text-xs text-slate-500">({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'})</span>
               </div>
             </div>
-            {completedBookings.length > 0 ? (
+            {ownerPreview ? (
+              reviews.length === 0 && <div className="rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">Students have not reviewed this property yet.</div>
+            ) : completedBookings.length > 0 ? (
               <form onSubmit={(event) => void handleReviewSubmit(event)} className="rounded-xl bg-slate-50 p-4">
                 <h4 className="font-bold text-slate-900">{ownReview ? 'Edit your review' : 'Share your experience'}</h4>
                 <p className="mt-1 text-sm text-slate-500">Only students with a completed stay can leave a review.</p>
@@ -562,7 +574,8 @@ export function StudentPropertyDetailsPage() {
                   <p className="mt-4 text-sm capitalize text-slate-600">{room.genderPolicy} · {room.sharingArrangement.replace('_', ' ')} · {room.facilities.map((facility) => facility.replaceAll('_', ' ')).join(', ') || 'No facilities listed'}</p>
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
                     <span className="text-xs text-slate-500">Last updated: {formatRoomTimestamp(room)}</span>
-                    <button type="button" onClick={() => setSelectedRoom(room)} className={secondaryButtonClass}>Request booking</button>
+                    {!ownerPreview && <Link to={`/student/properties/${propertyId}/book/${room.id}`} className={secondaryButtonClass}>Request booking</Link>}
+                    {ownerPreview && <Link to="/owner/rooms" className={secondaryButtonClass}>Manage rooms</Link>}
                   </div>
                 </article>
               ))}
@@ -570,7 +583,6 @@ export function StudentPropertyDetailsPage() {
           )}
         </section>
       </div>
-      {selectedRoom && <BookingRequestForm property={property} room={selectedRoom} onClose={() => setSelectedRoom(null)} onSubmitted={() => { setSelectedRoom(null); setBookingMessage('Your booking request was submitted successfully.') }} />}
     </>
   )
 }
