@@ -21,6 +21,13 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000
+const IDLE_CHECK_INTERVAL_MS = 15 * 1000
+const ACTIVITY_WRITE_INTERVAL_MS = 60 * 1000
+
+function activityStorageKey(userId: string): string {
+  return `boardmate:last-activity:${userId}`
+}
 
 async function loadAuthenticatedProfile(user: SupabaseUser): Promise<UserProfile> {
   const client = await getSupabaseClient()
@@ -96,6 +103,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     async function updateUser(user: SupabaseUser | null) {
       if (!active) return
+      if (user) {
+        const key = activityStorageKey(user.id)
+        const lastActivity = Number(window.localStorage.getItem(key))
+        if (Number.isFinite(lastActivity) && lastActivity > 0 && Date.now() - lastActivity >= IDLE_TIMEOUT_MS) {
+          const client = await getSupabaseClient()
+          const { error } = await client.auth.signOut()
+          if (error && active) {
+            setProfileError(`Your session expired, but we couldn’t sign you out: ${error.message}`)
+            setLoading(false)
+          }
+          return
+        }
+        if (!Number.isFinite(lastActivity) || lastActivity <= 0) {
+          window.localStorage.setItem(key, String(Date.now()))
+        }
+      }
       currentUserId = user?.id ?? null
       setAuthUser(user)
       setProfile(null)
@@ -131,7 +154,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         void updateUser(data.session?.user ?? null)
       })
-      const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+        if (event === 'SIGNED_IN' && session?.user) {
+          window.localStorage.setItem(activityStorageKey(session.user.id), String(Date.now()))
+        }
         window.setTimeout(() => { void updateUser(session?.user ?? null) }, 0)
       })
       unsubscribe = () => subscription.unsubscribe()
@@ -147,6 +173,57 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       unsubscribe()
     }
   }, [])
+
+  useEffect(() => {
+    if (!authUser) return
+    const key = activityStorageKey(authUser.id)
+    let signingOut = false
+
+    function checkIdle(): boolean {
+      const lastActivity = Number(window.localStorage.getItem(key))
+      if (!Number.isFinite(lastActivity) || lastActivity <= 0) {
+        window.localStorage.setItem(key, String(Date.now()))
+        return false
+      }
+      if (Date.now() - lastActivity < IDLE_TIMEOUT_MS) return false
+      if (!signingOut) {
+        signingOut = true
+        void (async () => {
+          try {
+            const client = await getSupabaseClient()
+            const { error } = await client.auth.signOut()
+            if (error) throw error
+          } catch (error) {
+            signingOut = false
+            setProfileError(error instanceof Error ? error.message : 'Your session expired, but sign-out failed.')
+          }
+        })()
+      }
+      return true
+    }
+
+    function recordActivity() {
+      if (checkIdle()) return
+      const lastActivity = Number(window.localStorage.getItem(key))
+      if (!Number.isFinite(lastActivity) || Date.now() - lastActivity >= ACTIVITY_WRITE_INTERVAL_MS) {
+        window.localStorage.setItem(key, String(Date.now()))
+      }
+    }
+
+    const activityEvents: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'mousemove', 'touchstart', 'scroll']
+    activityEvents.forEach((event) => window.addEventListener(event, recordActivity, { passive: true }))
+    const intervalId = window.setInterval(checkIdle, IDLE_CHECK_INTERVAL_MS)
+    document.addEventListener('visibilitychange', checkIdle)
+    window.addEventListener('focus', checkIdle)
+    checkIdle()
+
+    return () => {
+      activityEvents.forEach((event) => window.removeEventListener(event, recordActivity))
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', checkIdle)
+      window.removeEventListener('focus', checkIdle)
+    }
+  }, [authUser])
 
   const value = useMemo(
     () => ({ authUser, profile, loading, profileError, refreshProfile }),

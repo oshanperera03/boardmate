@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowRight, Building2, Filter, MapPin, Search, Star } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
+import { PropertyPlaceholder } from '../../components/properties/PropertyPlaceholder'
 import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
 import { campusOptions } from '../../constants/campuses'
 import { useAuth } from '../../contexts/AuthContext'
@@ -121,11 +122,6 @@ function distanceFor(property: PropertyDocument, campusValue: string): number | 
   const longitude = property.location.longitude
   if (!campus || typeof latitude !== 'number' || typeof longitude !== 'number') return null
   return haversineDistanceKm(campus.latitude, campus.longitude, latitude, longitude)
-}
-
-function PropertyPlaceholder({ imageUrl, alt = '' }: { imageUrl?: string; alt?: string }) {
-  if (imageUrl) return <img src={imageUrl} alt={alt} className="h-40 w-full rounded-xl object-cover" />
-  return <div className="flex h-40 items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-slate-100 text-[#2b65a0]"><Building2 size={42} strokeWidth={1.5} /></div>
 }
 
 function PropertyGallery({ property }: { property: PropertyDocument }) {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Building2, Eye, Filter, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { ChoiceGroup } from '../../components/forms/ChoiceGroup'
 import { Alert, Field, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
 import { getOwnerProperties } from '../../services/properties/propertyService'
@@ -375,22 +376,6 @@ export function OwnerRoomsPage() {
         </div>
       )}
     </>
-  )
-}
-
-function ChoiceGroup<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: Array<{ value: T; label: string }>; onChange: (value: T) => void }) {
-  return (
-    <div className="grid gap-2">
-      <label className="text-sm font-semibold text-slate-700">{label}</label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {options.map((option) => (
-          <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium ${value === option.value ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-700'}`}>
-            <input type="radio" name={label} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} className="size-4 accent-[#183b63]" />
-            {option.label}
-          </label>
-        ))}
-      </div>
-    </div>
   )
 }
 

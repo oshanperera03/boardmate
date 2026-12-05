@@ -1,35 +1,51 @@
-import { useEffect, useState } from 'react'
-import { CheckCircle2, Clock3, XCircle } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { CheckCircle2, ChevronDown, Clock3, XCircle } from 'lucide-react'
 import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { useAuth } from '../../contexts/AuthContext'
 import {
+  getBookingCommissionPaymentHistory,
   getPendingBookingCommissionProofs,
   reviewBookingCommissionProof,
+  subscribeToNotifications,
+  type BookingCommissionPaymentHistoryItem,
   type BookingCommissionProofReviewItem,
 } from '../../services/bookings/bookingService'
 import { getAppErrorMessage } from '../../utils/validation'
 
 export function BookingCommissionApprovalsPage() {
+  const { profile } = useAuth()
   const [requests, setRequests] = useState<BookingCommissionProofReviewItem[]>([])
+  const [history, setHistory] = useState<BookingCommissionPaymentHistoryItem[]>([])
   const [loading, setLoading] = useState(true)
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
 
-  async function load() {
-    setLoading(true)
-    setError('')
+  const load = useCallback(async () => {
     try {
-      setRequests(await getPendingBookingCommissionProofs())
+      const [pendingRequests, reviewedPayments] = await Promise.all([
+        getPendingBookingCommissionProofs(),
+        getBookingCommissionPaymentHistory(),
+      ])
+      setRequests(pendingRequests)
+      setHistory(reviewedPayments)
+      setError('')
     } catch (issue) {
       setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     void load()
-  }, [])
+    if (!profile?.uid) return
+    return subscribeToNotifications(profile.uid, (notifications) => {
+      if (notifications.some((notification) => notification.type === 'booking_commission_proof')) {
+        void load()
+      }
+    }, setError)
+  }, [load, profile?.uid])
 
   async function review(bookingId: string, decision: 'approve' | 'reject') {
     let reason = ''
@@ -58,50 +74,106 @@ export function BookingCommissionApprovalsPage() {
       <PageTitle
         eyebrow="Administrator workspace"
         title="Booking payment approvals"
-        description="Review student payment slips. Approval makes the booking visible to the owner."
+        description="Review student payment slips and keep a record of approved and rejected payments."
       />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       {message && <div className="mb-5"><Alert type="success">{message}</Alert></div>}
-      {loading ? <Spinner label="Loading booking payment requests" /> : requests.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <Clock3 className="mx-auto text-slate-400" size={30} />
-          <h2 className="mt-4 text-lg font-bold text-slate-900">No booking payment proofs awaiting review</h2>
-        </div>
-      ) : (
-        <div className="grid gap-4">
-          {requests.map((request) => (
-            <article key={request.booking.id} className="rounded-xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-blue-700">{request.propertyName}</p>
-                  <h2 className="mt-1 text-lg font-bold text-slate-900">{request.roomName}</h2>
-                  <p className="mt-1 text-sm text-slate-500">{request.studentName}{request.studentEmail ? ` · ${request.studentEmail}` : ''}</p>
-                </div>
-                <StatusPill tone="amber"><Clock3 className="mr-1 inline" size={14} /> Pending review</StatusPill>
+      {loading ? <Spinner label="Loading booking payment records" /> : (
+        <div className="space-y-8">
+          <section>
+            <h2 className="mb-4 text-lg font-bold text-slate-900">Awaiting review</h2>
+            {requests.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                <Clock3 className="mx-auto text-slate-400" size={28} />
+                <p className="mt-3 font-semibold text-slate-800">No booking payment proofs awaiting review</p>
               </div>
-              <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3">
-                <p><span className="text-slate-500">Referral payment</span><br /><strong>LKR {request.booking.commissionAmountSnapshot?.toLocaleString('en-LK') || '0'}</strong></p>
-                <p><span className="text-slate-500">Preferred visit</span><br /><strong>{request.booking.visitScheduledAt ? new Date(request.booking.visitScheduledAt).toLocaleString('en-LK') : 'Not selected'}</strong></p>
-                <p><span className="text-slate-500">Booking reference</span><br /><strong className="break-all">{request.booking.id}</strong></p>
+            ) : (
+              <div className="grid gap-4">
+                {requests.map((request) => (
+                  <article key={request.booking.id} className="rounded-xl border border-slate-200 bg-white p-5">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-semibold text-blue-700">{request.propertyName}</p>
+                        <h3 className="mt-1 text-lg font-bold text-slate-900">{request.roomName}</h3>
+                        <p className="mt-1 text-sm text-slate-500">{request.studentName}{request.studentEmail ? ` · ${request.studentEmail}` : ''}</p>
+                      </div>
+                      <StatusPill tone="amber"><Clock3 className="mr-1 inline" size={14} /> Pending review</StatusPill>
+                    </div>
+                    <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3">
+                      <p><span className="text-slate-500">Referral payment</span><br /><strong>LKR {request.booking.commissionAmountSnapshot?.toLocaleString('en-LK') || '0'}</strong></p>
+                      <p><span className="text-slate-500">Preferred visit</span><br /><strong>{request.booking.visitScheduledAt ? new Date(request.booking.visitScheduledAt).toLocaleString('en-LK') : 'Not selected'}</strong></p>
+                      <p><span className="text-slate-500">Booking reference</span><br /><strong className="break-all">{request.booking.id}</strong></p>
+                    </div>
+                    {request.proofUrl ? (
+                      <a href={request.proofUrl} target="_blank" rel="noreferrer" className="mt-4 inline-block">
+                        <img src={request.proofUrl} alt={`Payment proof for ${request.studentName}`} className="max-h-80 rounded-lg border border-slate-200 object-contain" />
+                        <span className="mt-2 block text-sm font-semibold text-[#183b63]">Open full payment slip</span>
+                      </a>
+                    ) : (
+                      <div className="mt-4"><Alert>The payment slip is unavailable.</Alert></div>
+                    )}
+                    <div className="mt-4 flex flex-wrap justify-end gap-3">
+                      <button type="button" onClick={() => void review(request.booking.id!, 'reject')} disabled={busyId === request.booking.id} className={secondaryButtonClass}>
+                        <XCircle size={16} /> Reject
+                      </button>
+                      <button type="button" onClick={() => void review(request.booking.id!, 'approve')} disabled={busyId === request.booking.id} className={primaryButtonClass}>
+                        <CheckCircle2 size={16} /> {busyId === request.booking.id ? 'Reviewing…' : 'Approve payment'}
+                      </button>
+                    </div>
+                  </article>
+                ))}
               </div>
-              {request.proofUrl ? (
-                <a href={request.proofUrl} target="_blank" rel="noreferrer" className="mt-4 inline-block">
-                  <img src={request.proofUrl} alt={`Payment proof for ${request.studentName}`} className="max-h-80 rounded-lg border border-slate-200 object-contain" />
-                  <span className="mt-2 block text-sm font-semibold text-[#183b63]">Open full payment slip</span>
-                </a>
-              ) : (
-                <div className="mt-4"><Alert>The payment slip is unavailable.</Alert></div>
-              )}
-              <div className="mt-4 flex flex-wrap justify-end gap-3">
-                <button type="button" onClick={() => void review(request.booking.id!, 'reject')} disabled={busyId === request.booking.id} className={secondaryButtonClass}>
-                  <XCircle size={16} /> Reject
-                </button>
-                <button type="button" onClick={() => void review(request.booking.id!, 'approve')} disabled={busyId === request.booking.id} className={primaryButtonClass}>
-                  <CheckCircle2 size={16} /> {busyId === request.booking.id ? 'Reviewing…' : 'Approve payment'}
-                </button>
+            )}
+          </section>
+
+          <section>
+            <h2 className="mb-4 text-lg font-bold text-slate-900">Reviewed payment history</h2>
+            {history.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                <p className="font-semibold text-slate-800">No reviewed payments recorded yet</p>
+                <p className="mt-1 text-sm text-slate-500">Approved and rejected payment proofs will appear here.</p>
               </div>
-            </article>
-          ))}
+            ) : (
+              <div className="grid gap-4">
+                {history.map((payment) => (
+                  <details key={payment.id} className="group rounded-xl border border-slate-200 bg-white">
+                    <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 p-4 [&::-webkit-details-marker]:hidden">
+                      <span className="font-semibold text-slate-900">{payment.studentName}</span>
+                      <span className="flex items-center gap-3">
+                        <strong className="text-sm text-slate-800">LKR {payment.amount.toLocaleString('en-LK')}</strong>
+                        <StatusPill tone={payment.status === 'approved' ? 'green' : 'red'}>
+                          {payment.status === 'approved' ? 'Approved' : 'Rejected'}
+                        </StatusPill>
+                        <ChevronDown size={16} className="text-slate-400 transition-transform group-open:rotate-180" />
+                      </span>
+                    </summary>
+                    <div className="border-t border-slate-100 px-4 py-4">
+                      <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                        <p><span className="text-slate-500">Property</span><br /><strong>{payment.propertyName}</strong></p>
+                        <p><span className="text-slate-500">Room</span><br /><strong>{payment.roomName}</strong></p>
+                        <p><span className="text-slate-500">Student email</span><br /><strong>{payment.studentEmail || 'Not provided'}</strong></p>
+                        <p><span className="text-slate-500">Reviewed</span><br /><strong>{new Date(payment.reviewedAt).toLocaleString('en-LK')}</strong></p>
+                        <p><span className="text-slate-500">Reviewed by</span><br /><strong>{payment.reviewedBy || 'Administrator'}</strong></p>
+                        <p><span className="text-slate-500">Booking reference</span><br /><strong className="break-all">{payment.booking.id}</strong></p>
+                      </div>
+                      {payment.rejectionReason && (
+                        <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">
+                          <strong>Rejection reason:</strong> {payment.rejectionReason}
+                        </p>
+                      )}
+                      {payment.proofUrl ? (
+                        <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#183b63]">
+                          View payment slip
+                        </a>
+                      ) : (
+                        <p className="mt-4 text-sm text-slate-500">Payment slip unavailable.</p>
+                      )}
+                    </div>
+                  </details>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       )}
     </>

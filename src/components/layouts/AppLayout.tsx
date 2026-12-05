@@ -9,7 +9,6 @@ import {
   LogOut,
   Menu,
   Settings,
-  Shield,
   Sparkles,
   Users,
   X,
@@ -38,6 +37,8 @@ export function AppLayout() {
   const notificationsRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const role = profile?.role
+  const unreadNotificationCount = notifications.filter((notification) => !notification.isRead).length
+  const unreadNotificationBadge = unreadNotificationCount > 99 ? '99+' : String(unreadNotificationCount)
 
   useEffect(() => {
     if (!profile?.uid) return
@@ -80,8 +81,7 @@ export function AppLayout() {
       ? profile?.accountStatus === 'active' && (profile.approvalStatus === 'approved' || profile.approvalStatus === 'pending')
         ? [
           { to: '/owner', label: 'Dashboard', icon: LayoutDashboard, end: true },
-          { to: '/owner/properties/new', label: 'Add New Property', icon: Building2 },
-          { to: '/owner/properties', label: 'My Properties', icon: ClipboardList },
+          { to: '/owner/properties', label: 'Properties', icon: Building2 },
           { to: '/owner/rooms', label: 'Room management', icon: Building2 },
           { to: '/owner/featured', label: 'Promote a property', icon: Sparkles },
           { to: '/owner/bookings', label: 'Booking management', icon: ClipboardList },
@@ -93,9 +93,7 @@ export function AppLayout() {
           { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/student/search', label: 'Find accommodation', icon: Building2 },
           { to: '/student/bookings', label: 'My bookings', icon: ClipboardList },
-          { to: '/student/notifications', label: 'Notifications', icon: Bell },
-          { to: '/student/profile', label: 'My profile', icon: CircleUserRound },
-          { to: '/student/settings', label: 'Account settings', icon: Shield },
+          { to: '/student/settings', label: 'Settings', icon: Settings },
         ]
 
   async function handleLogout() {
@@ -122,7 +120,14 @@ export function AppLayout() {
       <nav className="flex-1 space-y-1 px-3" aria-label="Main navigation">
         {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={linkStyle} onClick={() => setMobileOpen(false)}>
-            <Icon size={18} />
+            <span className="relative inline-flex shrink-0">
+              <Icon size={18} />
+              {label === 'Notifications' && unreadNotificationCount > 0 && (
+                <span className="absolute -right-2 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
+                  {unreadNotificationBadge}
+                </span>
+              )}
+            </span>
             {label}
           </NavLink>
         ))}
@@ -153,15 +158,19 @@ export function AppLayout() {
           <span className="hidden text-sm font-medium text-slate-500 sm:block">A trusted place to find your next home</span>
           <div className="ml-auto flex items-center gap-3">
             <div ref={notificationsRef} className="relative">
-              <button type="button" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label="Notifications">
+              <button type="button" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label={`Notifications${unreadNotificationCount > 0 ? `, ${unreadNotificationCount} unread` : ''}`}>
                 <Bell size={19} />
-                {notifications.some((notification) => !notification.isRead) && <span className="absolute right-1 top-1 size-2 rounded-full bg-rose-500 ring-2 ring-white" />}
+                {unreadNotificationCount > 0 && (
+                  <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white">
+                    {unreadNotificationBadge}
+                  </span>
+                )}
               </button>
               {notificationsOpen && (
                 <div className="absolute right-0 mt-2 w-[min(340px,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
                   <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
                     <span className="text-sm font-bold text-slate-900">Notifications</span>
-                    {notifications.some((notification) => !notification.isRead) && (
+                    {unreadNotificationCount > 0 && (
                       <button type="button" onClick={() => { if (profile?.uid) void markAllNotificationsRead(profile.uid) }} className="text-xs font-semibold text-[#183b63]">Mark all read</button>
                     )}
                   </div>
@@ -176,7 +185,7 @@ export function AppLayout() {
                           setNotificationsOpen(false)
                           if (notification.type === 'featured_property_payment' || notification.type === 'featured_listing_payment') navigate('/admin/featured-listings')
                           else if (notification.bookingId || notification.relatedBookingId) navigate(role === 'owner' ? '/owner/bookings' : '/student/bookings')
-                          else navigate(role === 'owner' ? '/owner' : role === 'admin' ? '/admin' : '/student/notifications')
+                          else navigate(role === 'owner' ? '/owner' : role === 'admin' ? '/admin' : '/student')
                         }}
                         className={`block w-full border-b border-slate-100 px-4 py-3 text-left ${notification.isRead ? 'bg-white' : 'bg-blue-50/60'}`}
                       >

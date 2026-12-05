@@ -107,6 +107,18 @@ export async function acknowledgeFinancials(bookingId: string): Promise<void> {
   await callBookingRpc('student_acknowledge_financials', { target_booking_id: bookingId })
 }
 
+export async function chooseAnotherBoarding(bookingId: string): Promise<number> {
+  const { data, error } = await (await getSupabaseClient()).rpc('student_choose_another_boarding', {
+    target_booking_id: bookingId,
+  })
+  if (error) throw error
+  const eligibleCredit = Number(data)
+  if (!Number.isFinite(eligibleCredit) || eligibleCredit < 0) {
+    throw new Error('The eligible payment credit could not be confirmed.')
+  }
+  return eligibleCredit
+}
+
 export async function getVisibleOwnerContact(bookingId: string): Promise<Record<string, unknown>> {
   const { data, error } = await (await getSupabaseClient()).rpc('get_visible_owner_contact', {
     target_booking_id: bookingId,
@@ -122,6 +134,15 @@ export interface BookingCommissionProofReviewItem {
   studentName: string
   studentEmail: string
   proofUrl: string | null
+}
+
+export interface BookingCommissionPaymentHistoryItem extends BookingCommissionProofReviewItem {
+  id: string
+  amount: number
+  status: 'approved' | 'rejected'
+  rejectionReason: string | null
+  reviewedAt: string
+  reviewedBy: string | null
 }
 
 export async function uploadBookingCommissionProof(file: File, studentId: string): Promise<string> {
@@ -204,6 +225,62 @@ export async function getPendingBookingCommissionProofs(): Promise<BookingCommis
   })
 }
 
+export async function getBookingCommissionPaymentHistory(): Promise<BookingCommissionPaymentHistoryItem[]> {
+  const client = await getSupabaseClient()
+  const { data: historyRows, error: historyError } = await client
+    .from('booking_commission_payment_history')
+    .select('*')
+    .order('reviewed_at', { ascending: false })
+  if (historyError) throw historyError
+
+  const history = historyRows ?? []
+  if (history.length === 0) return []
+
+  const bookingIds = [...new Set(history.map((record) => record.booking_id))]
+  const reviewerIds = [...new Set(history.flatMap((record) => record.reviewed_by ? [record.reviewed_by] : []))]
+  const [{ data: bookingRows, error: bookingError }, { data: reviewerRows, error: reviewerError }] = await Promise.all([
+    client.from('bookings').select('*').in('id', bookingIds),
+    reviewerIds.length
+      ? client.from('profiles').select('id,full_name').in('id', reviewerIds)
+      : Promise.resolve({ data: [], error: null }),
+  ])
+  if (bookingError) throw bookingError
+  if (reviewerError) throw reviewerError
+
+  const bookings = (bookingRows ?? []).map(toBooking)
+  const names = await getBookingNames(
+    [...new Set(bookings.map((booking) => booking.propertyId))],
+    [...new Set(bookings.map((booking) => booking.roomId))],
+  )
+  const reviewerNames = Object.fromEntries((reviewerRows ?? []).map((reviewer) => [reviewer.id, reviewer.full_name]))
+  const proofUrls = await Promise.all(history.map(async (record) => {
+    const { data, error } = await client.storage
+      .from('booking-commission-proofs')
+      .createSignedUrl(record.proof_path, 60 * 60)
+    if (error) return null
+    return data.signedUrl
+  }))
+
+  return history.flatMap((record, index) => {
+    const booking = bookings.find((item) => item.id === record.booking_id)
+    if (!booking) return []
+    return [{
+      id: record.id,
+      booking,
+      propertyName: names.propertyNames[booking.propertyId] || 'Boarding property',
+      roomName: names.roomNames[booking.roomId] || 'Room',
+      studentName: booking.studentName,
+      studentEmail: booking.studentEmail,
+      proofUrl: proofUrls[index],
+      amount: Number(record.amount),
+      status: record.status as 'approved' | 'rejected',
+      rejectionReason: record.rejection_reason,
+      reviewedAt: record.reviewed_at,
+      reviewedBy: record.reviewed_by ? reviewerNames[record.reviewed_by] || record.reviewed_by : null,
+    }]
+  })
+}
+
 export async function reviewBookingCommissionProof(
   bookingId: string,
   decision: 'approve' | 'reject',
@@ -245,18 +322,25 @@ export async function getBookingNames(
   const client = await getSupabaseClient()
   const uniquePropertyIds = [...new Set(propertyIds)]
   const uniqueRoomIds = [...new Set(roomIds)]
-  const [propertiesResult, roomsResult] = await Promise.all([
+  const [propertiesResult, publicPropertiesResult, roomsResult] = await Promise.all([
     uniquePropertyIds.length
       ? client.from('properties').select('id,property_name').in('id', uniquePropertyIds)
+      : Promise.resolve({ data: [], error: null }),
+    uniquePropertyIds.length
+      ? client.from('public_discoverable_properties').select('id,property_name').in('id', uniquePropertyIds)
       : Promise.resolve({ data: [], error: null }),
     uniqueRoomIds.length
       ? client.from('rooms').select('id,room_name').in('id', uniqueRoomIds)
       : Promise.resolve({ data: [], error: null }),
   ])
   if (propertiesResult.error) throw propertiesResult.error
+  if (publicPropertiesResult.error) throw publicPropertiesResult.error
   if (roomsResult.error) throw roomsResult.error
   return {
-    propertyNames: Object.fromEntries((propertiesResult.data ?? []).map((row) => [row.id, row.property_name])),
+    propertyNames: Object.fromEntries([
+      ...(publicPropertiesResult.data ?? []).map((row) => [row.id, row.property_name]),
+      ...(propertiesResult.data ?? []).map((row) => [row.id, row.property_name]),
+    ]),
     roomNames: Object.fromEntries((roomsResult.data ?? []).map((row) => [row.id, row.room_name])),
   }
 }
@@ -305,7 +389,7 @@ export function subscribeToNotifications(
 
   void getSupabaseClient().then((client) => {
     if (stopped) return
-    channel = client.channel(`notifications:${userId}`)
+    channel = client.channel(`notifications:${userId}:${crypto.randomUUID()}`)
       .on('postgres_changes', {
         event: '*',
         schema: 'public',

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { CalendarDays, CheckCircle2, Clock3, Mail, Phone, Star, User } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
@@ -7,6 +7,7 @@ import {
   cancelBooking,
   confirmPaymentAndOccupancy,
   acknowledgeFinancials,
+  chooseAnotherBoarding,
   attachBookingCommissionProof,
   acceptVisit,
   completeVisit,
@@ -31,6 +32,7 @@ import { getAppErrorMessage } from '../../utils/validation'
 import { toDate } from '../../services/supabase/helpers'
 import { calculateFinancialBreakdown } from '../../utils/financial'
 import { getDiscoverableProperty, getAvailableRoomsForProperty } from '../../services/discovery/discoveryService'
+import { bankTransferDetails } from '../../constants/bankTransfer'
 
 function statusTone(status: BookingStatus): 'blue' | 'green' | 'red' | 'amber' | 'slate' {
   if (status === 'accepted' || status === 'completed') return 'green'
@@ -44,6 +46,10 @@ function formatDate(value: string | null): string {
   if (!value) return 'Not specified'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' })
+}
+
+function getSafeExternalMapLink(value: unknown): string | null {
+  return typeof value === 'string' && /^https?:\/\/\S+$/i.test(value) ? value : null
 }
 
 const todayForMoveIn = new Date().toISOString().slice(0, 10)
@@ -68,17 +74,19 @@ export function StudentBookingsPage() {
   const [contactBookingId, setContactBookingId] = useState('')
   const [propertyNames, setPropertyNames] = useState<Record<string, string>>({})
   const [roomNames, setRoomNames] = useState<Record<string, string>>({})
+  const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | BookingStatus>('all')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const studentId = profile?.uid
 
-  async function load() {
-    if (!profile?.uid) return
+  const load = useCallback(async () => {
+    if (!studentId) return
     setLoading(true)
     setError('')
     try {
-      const items = await getStudentBookings(profile.uid)
+      const items = await getStudentBookings(studentId)
       setBookings(items)
       const names = await getBookingNames(items.map((booking) => booking.propertyId), items.map((booking) => booking.roomId))
       setPropertyNames(names.propertyNames)
@@ -88,15 +96,11 @@ export function StudentBookingsPage() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [studentId])
 
   useEffect(() => {
-    if (!profile?.uid) return
-    void getStudentBookings(profile.uid)
-      .then((items) => setBookings(items))
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
-      .finally(() => setLoading(false))
-  }, [profile?.uid])
+    void load()
+  }, [load])
 
   async function handleCancel(booking: BookingDocument) {
     if (!window.confirm('Cancel this pending booking request?')) return
@@ -146,9 +150,29 @@ export function StudentBookingsPage() {
   }
 
   async function handleAcknowledge(booking: BookingDocument) {
+    setError('')
+    setMessage('')
     try {
       await acknowledgeFinancials(booking.id!)
-      setMessage('The financial arrangement was acknowledged.')
+      setMessage('You chose to stay with this boarding. Continue arranging payment with the owner.')
+      await load()
+    } catch (issue) {
+      setError(getAppErrorMessage(issue))
+    }
+  }
+
+  async function handleChooseAnotherBoarding(booking: BookingDocument) {
+    const confirmed = window.confirm(
+      'Cancel this booking and look for another boarding? Only eligible verified payments will be carried forward as credit. The initial BoardMate payment is not included.',
+    )
+    if (!confirmed) return
+    setError('')
+    setMessage('')
+    try {
+      const eligibleCredit = await chooseAnotherBoarding(booking.id!)
+      setMessage(eligibleCredit > 0
+        ? `Booking cancelled. LKR ${eligibleCredit.toLocaleString('en-LK')} in eligible verified payments was carried forward as credit.`
+        : 'Booking cancelled. No eligible verified payment was available to carry forward as credit. The initial BoardMate payment is not included.')
       await load()
     } catch (issue) {
       setError(getAppErrorMessage(issue))
@@ -186,13 +210,35 @@ export function StudentBookingsPage() {
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><CalendarDays className="mx-auto text-slate-400" /><h2 className="mt-3 text-lg font-bold text-slate-900">No bookings found</h2><p className="mt-2 text-sm text-slate-500">Submit a booking request from an available room.</p></div>
       ) : (
         <div className="grid gap-4">
-          {filtered.map((booking) => (
-            <article key={booking.id} className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">{propertyNames[booking.propertyId] || 'Property'}</p><h2 className="mt-1 text-lg font-bold text-slate-900">{roomNames[booking.roomId] || 'Room'}</h2></div>
-                <StatusPill tone={statusTone(booking.bookingStatus)}>{booking.bookingStatus}</StatusPill>
-              </div>
+          {filtered.map((booking) => {
+            const bookingKey = booking.id || booking.bookingId
+            const expanded = expandedBookingId === bookingKey
+            const paymentApproved = booking.adminApprovalStatus === 'approved' && booking.commissionProofStatus === 'approved'
+            const mapLink = getSafeExternalMapLink(ownerContacts[booking.id!]?.locationLink)
+            return (
+            <article key={bookingKey} className="rounded-2xl border border-slate-200 bg-white p-5">
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-controls={`booking-details-${bookingKey}`}
+                onClick={() => setExpandedBookingId(expanded ? null : bookingKey)}
+                className="flex w-full flex-wrap items-center justify-between gap-4 text-left"
+              >
+                <div className="min-w-0">
+                  <h2 className="text-lg font-bold text-slate-900">{propertyNames[booking.propertyId] || 'Boarding'}</h2>
+                </div>
+                <div className="flex flex-wrap items-center gap-4">
+                  <StatusPill tone={statusTone(booking.bookingStatus)}>{booking.bookingStatus}</StatusPill>
+                  <span className="text-right">
+                    <span className="block text-xs text-slate-500">Total price</span>
+                    <strong className="text-sm text-slate-900">{booking.studentTotalPaymentSnapshot == null ? 'Not available' : `LKR ${booking.studentTotalPaymentSnapshot.toLocaleString('en-LK')}`}</strong>
+                  </span>
+                  <span className="text-xs font-semibold text-[#183b63]">{expanded ? 'Hide details' : 'View details'}</span>
+                </div>
+              </button>
+              {expanded && <div id={`booking-details-${bookingKey}`} className="mt-4 border-t border-slate-100 pt-4">
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
+                <p className="text-slate-600">Room <strong className="ml-1 text-slate-900">{roomNames[booking.roomId] || 'Room'}</strong></p>
                 <p className="flex items-center gap-2 text-slate-600"><User size={15} /> {booking.numberOfOccupants} occupant(s)</p>
                 <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} /> Move-in {formatDate(booking.moveInDate)}</p>
                 <p className="flex items-center gap-2 text-slate-600"><Clock3 size={15} /> {booking.expectedDuration}</p>
@@ -221,12 +267,15 @@ export function StudentBookingsPage() {
                 <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
                   <p className="font-bold">Refund and boarding-change policy</p>
                   <p className="mt-1">Changing boarding during an eligible decision period carries the eligible amount forward as credit; it is not immediately refunded. If a later booking costs more, pay only the difference. If it costs less, the remaining amount stays as credit or may be refunded after the final arrangement is successful.</p>
+                  {booking.creditAmountSnapshot && booking.creditAmountSnapshot > 0 && <p className="mt-2 font-semibold">Credit carried forward: LKR {booking.creditAmountSnapshot.toLocaleString('en-LK')}</p>}
                 </div>
               )}
               <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-4">
                 <p className="mr-auto text-sm text-slate-600">Visit: <strong className="text-slate-900">{visitStatusLabel(booking.visitStatus)}</strong></p>
-                {['requested', 'accepted', 'rescheduled', 'completed'].includes(booking.visitStatus || '') && (
+                {paymentApproved ? (
                   <button type="button" onClick={() => void handleViewContact(booking)} className={secondaryButtonClass}>View owner contact</button>
+                ) : (
+                  <span className="text-xs text-slate-500">Owner contact and map link unlock after administrator approval of your initial payment.</span>
                 )}
                 {booking.visitStatus === 'not_requested' && booking.bookingStatus === 'pending' && (
                   <button type="button" onClick={() => void handleRequestVisit(booking)} className={primaryButtonClass}>Request a visit</button>
@@ -234,16 +283,23 @@ export function StudentBookingsPage() {
                 {(booking.visitStatus === 'accepted' || booking.visitStatus === 'rescheduled') && (
                   <button type="button" onClick={() => void handleCompleteVisit(booking)} className={primaryButtonClass}>Visit completed</button>
                 )}
-                {booking.visitStatus === 'completed' && booking.decisionExpiresAt && (
+                {booking.visitStatus === 'completed' && !booking.paymentConfirmed && booking.decisionExpiresAt && (
                   <>
                     <span className="text-xs text-slate-500">Decision deadline: {formatDate(booking.decisionExpiresAt)}</span>
-                    {!booking.decisionExtended && <button type="button" onClick={() => void handleExtendDecision(booking)} className={secondaryButtonClass}>Extend 24 hours</button>}
-                    {!booking.financialAcknowledgedAt && <button type="button" onClick={() => void handleAcknowledge(booking)} className={primaryButtonClass}>Acknowledge and proceed</button>}
+                    {booking.financialAcknowledgedAt ? (
+                      <span className="text-xs text-slate-600">You chose to stay with this boarding.</span>
+                    ) : (
+                      <>
+                        {!booking.decisionExtended && <button type="button" onClick={() => void handleExtendDecision(booking)} className={secondaryButtonClass}>Extend 24 hours</button>}
+                        <button type="button" onClick={() => void handleAcknowledge(booking)} className={primaryButtonClass}>Stay with this boarding</button>
+                        <button type="button" onClick={() => void handleChooseAnotherBoarding(booking)} className={secondaryButtonClass}>Look for another boarding</button>
+                      </>
+                    )}
                   </>
                 )}
               </div>
-              {contactBookingId === booking.id && (
-                <div className="mt-3 grid gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm sm:grid-cols-3">
+              {contactBookingId === booking.id && paymentApproved && (
+                <div className="mt-3 grid gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
                   <p className="text-slate-600">
                     Contact name
                     <strong className="mt-1 block text-slate-900">
@@ -262,11 +318,19 @@ export function StudentBookingsPage() {
                       {typeof ownerContacts[booking.id!]?.whatsapp === 'string' ? ownerContacts[booking.id!]!.whatsapp as string : 'Not specified'}
                     </strong>
                   </p>
+                  <p className="text-slate-600">
+                    Property location
+                    <strong className="mt-1 block text-slate-900">
+                      {mapLink
+                        ? <a href={mapLink} target="_blank" rel="noreferrer" className="text-blue-700 underline">Open map</a>
+                        : 'Not available'}
+                    </strong>
+                  </p>
                 </div>
               )}
               {booking.rejectionReason && <Alert>Reason: {booking.rejectionReason}</Alert>}
               {booking.bookingStatus === 'completed' && booking.paymentConfirmed && <Alert type="success">Payment confirmed. This room is now occupied for your booking.</Alert>}
-              {booking.bookingStatus === 'pending' && <div className="mt-4 flex justify-end"><button type="button" onClick={() => void handleCancel(booking)} className={secondaryButtonClass}>Cancel request</button></div>}
+              {booking.bookingStatus === 'pending' && booking.visitStatus !== 'completed' && <div className="mt-4 flex justify-end"><button type="button" onClick={() => void handleCancel(booking)} className={secondaryButtonClass}>Cancel request</button></div>}
               {booking.bookingStatus === 'completed' && booking.paymentConfirmed && (
                 <div className="mt-4 flex justify-end">
                   <Link to={`/student/properties/${booking.propertyId}#property-reviews`} className={primaryButtonClass}>
@@ -275,8 +339,9 @@ export function StudentBookingsPage() {
                   </Link>
                 </div>
               )}
+              </div>}
             </article>
-          ))}
+          )})}
         </div>
       )}
     </>
@@ -612,6 +677,20 @@ export function BookingRequestForm({
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Net amount payable to owner</span><strong className="text-slate-900">LKR {breakdown.netOwnerAmount.toLocaleString('en-LK')}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Total student payment</span><strong className="text-slate-900">LKR {breakdown.studentTotalPayment.toLocaleString('en-LK')}</strong></p>
           </div>
+          <section className="rounded-xl border border-blue-200 bg-white p-5">
+            <h2 className="text-base font-bold text-slate-900">Bank transfer details</h2>
+            <p className="mt-1 text-sm leading-6 text-slate-600">
+              Transfer only the initial booking payment of <strong>LKR {breakdown.commissionAmount.toLocaleString('en-LK')}</strong> to this account, then upload your payment slip below. Pay the remaining advance rent directly to the owner after the booking is approved.
+            </p>
+            <p className="mt-2 text-sm text-slate-700">For the transfer reference, enter the property name: <strong>{property.propertyName}</strong>.</p>
+            <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
+              <div className="flex justify-between gap-4"><dt className="text-slate-500">Bank</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.bank}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-slate-500">Account name</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.accountName}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-slate-500">Account number</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.accountNumber}</dd></div>
+              <div className="flex justify-between gap-4"><dt className="text-slate-500">Branch</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.branch}</dd></div>
+              <div className="flex justify-between gap-4 border-t border-slate-100 pt-2 sm:col-span-2"><dt className="text-slate-500">Transfer reference</dt><dd className="text-right font-semibold text-slate-800">{property.propertyName}</dd></div>
+            </dl>
+          </section>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Student name" value={profile?.fullName || ''} disabled />
             <Field label="Student email" value={profile?.email || ''} disabled />

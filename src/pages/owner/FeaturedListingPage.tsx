@@ -16,6 +16,7 @@ import type { PropertyDocument } from '../../types/property'
 import type { RoomDocument } from '../../types/room'
 import { getAppErrorMessage } from '../../utils/validation'
 import { toDate } from '../../services/supabase/helpers'
+import { bankTransferDetails } from '../../constants/bankTransfer'
 
 function formatListingDate(value: FeaturedPropertyDocument['expiresAt']): string {
   return toDate(value)?.toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' }) || '—'
@@ -223,10 +224,10 @@ export function FeaturedListingPage() {
                       <h4 className="font-bold text-slate-900">Bank transfer details</h4>
                       <p className="mt-1 text-slate-500">Transfer LKR 200 to promote this property for 7 days.</p>
                       <dl className="mt-4 grid gap-2">
-                        <div className="flex justify-between gap-4"><dt className="text-slate-500">Bank</dt><dd className="font-semibold text-slate-800">Commercial Bank</dd></div>
-                        <div className="flex justify-between gap-4"><dt className="text-slate-500">Account name</dt><dd className="font-semibold text-slate-800">V.S.O.Perera</dd></div>
-                        <div className="flex justify-between gap-4"><dt className="text-slate-500">Account number</dt><dd className="font-semibold text-slate-800">8029060807</dd></div>
-                        <div className="flex justify-between gap-4"><dt className="text-slate-500">Branch</dt><dd className="font-semibold text-slate-800">Horana Branch</dd></div>
+                        <div className="flex justify-between gap-4"><dt className="text-slate-500">Bank</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.bank}</dd></div>
+                        <div className="flex justify-between gap-4"><dt className="text-slate-500">Account name</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.accountName}</dd></div>
+                        <div className="flex justify-between gap-4"><dt className="text-slate-500">Account number</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.accountNumber}</dd></div>
+                        <div className="flex justify-between gap-4"><dt className="text-slate-500">Branch</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.branch}</dd></div>
                         <div className="border-t border-slate-200 pt-2"><dt className="text-slate-500">Transfer reference</dt><dd className="mt-1 font-semibold text-slate-800">Include your boarding name</dd></div>
                       </dl>
                     </div>

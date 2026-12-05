@@ -34,37 +34,9 @@ export async function login(email: string, password: string): Promise<void> {
   if (error) throw error
 }
 
-async function startGoogleLogin(storageKey: string, value: string): Promise<void> {
-  sessionStorage.setItem(storageKey, value)
-  try {
-    const client = await getSupabaseClient()
-    const { data, error } = await client.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin },
-    })
-    if (error) throw error
-    if (!data.url) throw new Error('Google sign-in could not be started.')
-  } catch (error) {
-    sessionStorage.removeItem(storageKey)
-    throw error
-  }
-}
-
-export async function loginWithGoogle(expectedRole: 'student' | 'owner' = 'student'): Promise<void> {
-  await startGoogleLogin('boardmate-google-expected-role', expectedRole)
-}
-
-export async function registerWithGoogle(role: 'student' | 'owner'): Promise<void> {
-  await startGoogleLogin('boardmate-google-registration-role', role)
-}
-
 export async function loginAsAdmin(email: string, password: string): Promise<void> {
   await login(email, password)
   await assertRole('admin', 'This account is not authorized for administrator access.')
-}
-
-export async function loginAsAdminWithGoogle(): Promise<void> {
-  await startGoogleLogin('boardmate-google-expected-role', 'admin')
 }
 
 export async function logout(): Promise<void> {

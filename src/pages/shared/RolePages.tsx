@@ -303,66 +303,6 @@ export function OwnerProfilePage() {
   )
 }
 
-export function StudentProfilePage() {
-  const { profile } = useAuth()
-
-  if (!profile) return <Alert>Your account profile could not be loaded.</Alert>
-
-  const joinedDate = profile.createdAt
-    ? new Date(profile.createdAt).toLocaleDateString('en-LK', { year: 'numeric', month: 'long', day: 'numeric' })
-    : 'Not available'
-
-  return (
-    <>
-      <PageTitle
-        eyebrow="Student workspace"
-        title="My profile"
-        description="View your BoardMate student account information."
-        action={<Link to="/student/settings" className={secondaryButtonClass}>Edit profile</Link>}
-      />
-      <div className="grid max-w-4xl gap-5 lg:grid-cols-[0.7fr_1.3fr]">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 text-center">
-          <div className="mx-auto grid size-24 place-items-center rounded-full bg-blue-50 text-3xl font-bold text-[#183b63]">
-            {profile.fullName.charAt(0).toUpperCase()}
-          </div>
-          <h2 className="mt-4 text-xl font-bold text-slate-900">{profile.fullName}</h2>
-          <p className="mt-1 text-sm capitalize text-slate-500">Student account</p>
-          <div className="mt-4 flex justify-center">
-            <StatusPill tone={profile.accountStatus === 'active' ? 'green' : 'red'}>
-              {profile.accountStatus === 'active' ? 'Active account' : 'Suspended'}
-            </StatusPill>
-          </div>
-        </section>
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
-          <h2 className="text-lg font-bold text-slate-900">Profile details</h2>
-          <dl className="mt-5 divide-y divide-slate-100">
-            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
-              <dt className="text-sm text-slate-500">Full name</dt>
-              <dd className="text-sm font-semibold text-slate-900">{profile.fullName}</dd>
-            </div>
-            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
-              <dt className="text-sm text-slate-500">Email address</dt>
-              <dd className="break-all text-sm font-semibold text-slate-900">{profile.email}</dd>
-            </div>
-            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
-              <dt className="text-sm text-slate-500">Mobile number</dt>
-              <dd className="text-sm font-semibold text-slate-900">{profile.phoneNumber || 'Not provided'}</dd>
-            </div>
-            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
-              <dt className="text-sm text-slate-500">Account role</dt>
-              <dd className="text-sm font-semibold capitalize text-slate-900">{profile.role}</dd>
-            </div>
-            <div className="grid gap-1 py-4 sm:grid-cols-[180px_1fr]">
-              <dt className="text-sm text-slate-500">Member since</dt>
-              <dd className="text-sm font-semibold text-slate-900">{joinedDate}</dd>
-            </div>
-          </dl>
-        </section>
-      </div>
-    </>
-  )
-}
-
 export function StudentSettingsPage() {
   const { profile, refreshProfile } = useAuth()
   const [fullName, setFullName] = useState(profile?.fullName || '')
@@ -408,10 +348,25 @@ export function StudentSettingsPage() {
     }
   }
 
+  const joinedDate = profile?.createdAt
+    ? new Date(profile.createdAt).toLocaleDateString('en-LK', { year: 'numeric', month: 'long', day: 'numeric' })
+    : 'Not available'
+
   return (
     <>
-      <PageTitle eyebrow="Student workspace" title="Account settings" description="Update your profile details and manage account security." />
+      <PageTitle eyebrow="Student workspace" title="Settings" description="Manage your profile information and account security." />
       <div className="grid max-w-4xl gap-5">
+        <section className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
+          <div className="grid size-16 place-items-center rounded-full bg-blue-50 text-2xl font-bold text-[#183b63]">
+            {profile?.fullName.charAt(0).toUpperCase()}
+          </div>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold text-slate-900">{profile?.fullName}</h2>
+            <p className="mt-1 break-all text-sm text-slate-500">{profile?.email}</p>
+            <p className="mt-2 text-xs text-slate-500">Student account · Member since {joinedDate}</p>
+          </div>
+          {profile && <StatusPill tone={profile.accountStatus === 'active' ? 'green' : 'red'}>{profile.accountStatus === 'active' ? 'Active account' : 'Suspended'}</StatusPill>}
+        </section>
         <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
           <h2 className="text-lg font-bold text-slate-900">Profile details</h2>
           <form className="mt-5 grid max-w-2xl gap-5" onSubmit={saveProfile}>
@@ -533,9 +488,8 @@ export function OwnerDashboard() {
             <h2 className="text-xl font-bold text-slate-900">{isPending ? 'Your account is awaiting approval' : 'Your account is approved'}</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">{isPending ? 'All owner tools are shown on this dashboard. Creating or managing boarding properties and rooms will be available once your account is verified.' : 'You can now register boarding properties, review submissions, and manage your active listings.'}</p>
             <div className="mt-4 flex flex-wrap gap-3">
-              <Link className={primaryButtonClass} to="/owner/properties/new">Add New Property <Plus size={16} /></Link>
+              <Link className={primaryButtonClass} to="/owner/properties">Manage properties <ArrowRight size={16} /></Link>
               <Link className={secondaryButtonClass} to="/owner/rooms">Manage rooms</Link>
-              <Link className={secondaryButtonClass} to="/owner/properties">My Properties</Link>
             </div>
           </div>
         </div>
@@ -1012,7 +966,12 @@ export function OwnerPropertiesPage() {
 
   return (
     <>
-      <PageTitle eyebrow="Owner workspace" title="My properties" description="Review your submissions, update details, and monitor approval status." />
+      <PageTitle
+        eyebrow="Owner workspace"
+        title="Properties"
+        description="Review your submissions, update details, and monitor approval status."
+        action={<Link to="/owner/properties/new" className={primaryButtonClass}><Plus size={16} /> Add New Property</Link>}
+      />
       {successMessage && <div className="mb-5"><Alert type="success">{successMessage}</Alert></div>}
       {draftCleanupWarning && <div className="mb-5"><Alert>We couldn’t clear the saved form draft. It may reappear if you start another property before refreshing this page.</Alert></div>}
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}

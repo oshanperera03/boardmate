@@ -24,7 +24,6 @@ const StudentSearchPage = lazy(() => import('./pages/student/DiscoveryPages').th
 const StudentPropertyDetailsPage = lazy(() => import('./pages/student/DiscoveryPages').then((module) => ({ default: module.StudentPropertyDetailsPage })))
 const StudentBookingsPage = lazy(() => import('./pages/shared/BookingPages').then((module) => ({ default: module.StudentBookingsPage })))
 const BookingRequestPage = lazy(() => import('./pages/shared/BookingPages').then((module) => ({ default: module.BookingRequestPage })))
-const StudentProfilePage = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.StudentProfilePage })))
 
 const OwnerDashboard = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerDashboard })))
 const OwnerPropertiesPage = lazy(() => import('./pages/owner/OwnerPages').then((module) => ({ default: module.OwnerPropertiesPage })))
@@ -37,7 +36,6 @@ const RoomFormPage = lazy(() => import('./pages/owner/RoomPages').then((module) 
 const RoomDetailsPage = lazy(() => import('./pages/owner/RoomPages').then((module) => ({ default: module.RoomDetailsPage })))
 const OwnerBookingsPage = lazy(() => import('./pages/shared/BookingPages').then((module) => ({ default: module.OwnerBookingsPage })))
 
-const NotificationsPage = lazy(() => import('./pages/shared/NotificationPages').then((module) => ({ default: module.NotificationsPage })))
 const AccountSuspendedPage = lazy(() => import('./pages/shared/RolePages').then((module) => ({ default: module.AccountSuspendedPage })))
 
 function NotFound() {
@@ -72,8 +70,7 @@ export default function App() {
           <Route path="/student/properties/:propertyId" element={<StudentPropertyDetailsPage />} />
           <Route path="/student/properties/:propertyId/book/:roomId" element={<BookingRequestPage />} />
           <Route path="/student/bookings" element={<StudentBookingsPage />} />
-          <Route path="/student/notifications" element={<NotificationsPage />} />
-          <Route path="/student/profile" element={<StudentProfilePage />} />
+          <Route path="/student/profile" element={<Navigate to="/student/settings" replace />} />
           <Route path="/student/settings" element={<StudentSettingsPage />} />
         </Route>
       </Route>
