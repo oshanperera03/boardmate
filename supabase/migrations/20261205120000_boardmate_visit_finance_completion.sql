@@ -522,8 +522,7 @@ begin
     available_spaces = maximum_occupants - new_current,
     availability_status = case
       when maximum_occupants = new_current then 'occupied'
-      when new_current = 0 then 'available'
-      else 'partially_available'
+      else 'available'
     end,
     updated_at = now()
   where id = selected_room.id;

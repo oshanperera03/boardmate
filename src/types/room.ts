@@ -1,7 +1,7 @@
 export type RoomType = 'single' | 'double' | 'triple' | 'shared' | 'other'
 export type RoomGenderPolicy = 'boys' | 'girls' | 'mixed'
 export type SharingArrangement = 'private' | 'shared' | 'separate_beds' | 'other'
-export type RoomAvailabilityStatus = 'available' | 'partially_available' | 'occupied' | 'temporarily_unavailable'
+export type RoomAvailabilityStatus = 'available' | 'occupied' | 'temporarily_unavailable'
 export type RoomFacility =
   | 'bed'
   | 'mattress'

@@ -5,9 +5,143 @@ import type { BookingDocument, NotificationDocument } from '../../types/booking'
 
 type Row = Record<string, unknown>
 
+export interface BookingCreditLedgerItem {
+  id: string
+  sourceBookingId: string | null
+  appliedBookingId: string | null
+  entryType: 'credit' | 'debit' | 'refund'
+  amount: number
+  balanceAfter: number
+  reference: string | null
+  createdAt: string
+}
+
+export interface StudentCreditRedemptionRequest {
+  id: string
+  amount: number
+  status: 'pending' | 'paid' | 'rejected'
+  rejectionReason: string | null
+  createdAt: string
+  reviewedAt: string | null
+}
+
+export interface CreditRedemptionReviewItem extends StudentCreditRedemptionRequest {
+  studentId: string
+  studentName: string
+  studentEmail: string | null
+  bankName: string
+  accountName: string
+  accountNumber: string
+  bankBranch: string
+}
+
 function toBooking(row: Row): BookingDocument {
   const booking = fromDatabaseRow<BookingDocument & { id: string }>(row)
   return { ...booking, bookingId: booking.id }
+}
+
+export async function getStudentBookingCredits(studentId: string): Promise<{
+  balance: number
+  entries: BookingCreditLedgerItem[]
+}> {
+  const client = await getSupabaseClient()
+  const { data: { user }, error: authError } = await client.auth.getUser()
+  if (authError) throw authError
+  if (!user || user.id !== studentId) throw new Error('You can only view your own booking credits.')
+
+  const { data, error } = await client.from('booking_credit_ledger')
+    .select('id,source_booking_id,applied_booking_id,entry_type,amount,balance_after,reference,created_at')
+    .eq('student_id', studentId)
+    .order('created_at', { ascending: false })
+    .order('id', { ascending: false })
+  if (error) throw error
+
+  const entries = (data ?? []).map((row) => fromDatabaseRow<BookingCreditLedgerItem>(row))
+  const balance = entries.reduce((total, entry) => (
+    total + (entry.entryType === 'credit' ? entry.amount : -entry.amount)
+  ), 0)
+  return { balance: Math.max(0, balance), entries }
+}
+
+export async function getStudentCreditRedemptionRequests(studentId: string): Promise<StudentCreditRedemptionRequest[]> {
+  const client = await getSupabaseClient()
+  const { data: { user }, error: authError } = await client.auth.getUser()
+  if (authError) throw authError
+  if (!user || user.id !== studentId) throw new Error('You can only view your own credit redemption requests.')
+
+  const { data, error } = await client
+    .from('booking_credit_redemption_requests')
+    .select('id,amount,status,rejection_reason,created_at,reviewed_at')
+    .eq('student_id', studentId)
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map((row) => fromDatabaseRow<StudentCreditRedemptionRequest>(row))
+}
+
+export async function requestStudentCreditRedemption(input: {
+  bankName: string
+  accountName: string
+  accountNumber: string
+  bankBranch: string
+}): Promise<string> {
+  const { data, error } = await (await getSupabaseClient()).rpc('request_booking_credit_redemption', {
+    requested_bank_name: input.bankName.trim(),
+    requested_account_name: input.accountName.trim(),
+    requested_account_number: input.accountNumber.trim(),
+    requested_bank_branch: input.bankBranch.trim(),
+  })
+  if (error) throw error
+  if (typeof data !== 'string' || !data) throw new Error('The credit redemption request could not be confirmed.')
+  return data
+}
+
+export async function getPendingCreditRedemptions(): Promise<CreditRedemptionReviewItem[]> {
+  const client = await getSupabaseClient()
+  const { data, error } = await client
+    .from('booking_credit_redemption_requests')
+    .select('id,student_id,amount,status,rejection_reason,created_at,reviewed_at,bank_name,account_name,account_number,bank_branch')
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+  if (error) throw error
+
+  const requests = data ?? []
+  if (!requests.length) return []
+  const studentIds = [...new Set(requests.map((request) => request.student_id))]
+  const { data: profiles, error: profilesError } = await client
+    .from('profiles')
+    .select('id,full_name,email')
+    .in('id', studentIds)
+  if (profilesError) throw profilesError
+
+  const students = new Map((profiles ?? []).map((student) => [student.id, student]))
+  return requests.map((row) => {
+    const request = fromDatabaseRow<StudentCreditRedemptionRequest & {
+      studentId: string
+      bankName: string
+      accountName: string
+      accountNumber: string
+      bankBranch: string
+    }>(row)
+    const student = students.get(row.student_id)
+    return {
+      ...request,
+      studentId: row.student_id,
+      studentName: student?.full_name || 'Student',
+      studentEmail: student?.email || null,
+    }
+  })
+}
+
+export async function reviewCreditRedemptionRequest(
+  requestId: string,
+  decision: 'paid' | 'reject',
+  reason = '',
+): Promise<void> {
+  await callBookingRpc('admin_review_booking_credit_redemption', {
+    target_request_id: requestId,
+    decision,
+    reason: reason.trim(),
+  })
 }
 
 function toNotification(row: Row): NotificationDocument {
@@ -33,6 +167,7 @@ export async function submitBookingRequest(input: {
   expectedDuration: string
   numberOfOccupants: number
   studentMessage: string
+  expectedInitialPaymentDue: number
 }): Promise<{ success: true; bookingId: string }> {
   const { data, error } = await (await getSupabaseClient()).rpc('submit_booking', {
     target_property_id: input.propertyId,
@@ -42,6 +177,7 @@ export async function submitBookingRequest(input: {
     expected_duration: input.expectedDuration.trim(),
     occupants: input.numberOfOccupants,
     student_message: input.studentMessage.trim(),
+    expected_initial_payment_due: input.expectedInitialPaymentDue,
   })
   if (error) throw error
   return { success: true, bookingId: data }

@@ -100,7 +100,7 @@ export function BookingCommissionApprovalsPage() {
                       <StatusPill tone="amber"><Clock3 className="mr-1 inline" size={14} /> Pending review</StatusPill>
                     </div>
                     <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 text-sm sm:grid-cols-3">
-                      <p><span className="text-slate-500">Referral payment</span><br /><strong>LKR {request.booking.commissionAmountSnapshot?.toLocaleString('en-LK') || '0'}</strong></p>
+                      <p><span className="text-slate-500">Initial payment due after credit</span><br /><strong>LKR {Math.max((request.booking.commissionAmountSnapshot || 0) - (request.booking.initialPaymentCreditAppliedSnapshot || 0), 0).toLocaleString('en-LK')}</strong></p>
                       <p><span className="text-slate-500">Preferred visit</span><br /><strong>{request.booking.visitScheduledAt ? new Date(request.booking.visitScheduledAt).toLocaleString('en-LK') : 'Not selected'}</strong></p>
                       <p><span className="text-slate-500">Booking reference</span><br /><strong className="break-all">{request.booking.id}</strong></p>
                     </div>

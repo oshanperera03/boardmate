@@ -88,7 +88,7 @@ export function FeaturedListingPage() {
 
   const eligibleRoomCounts = new Map<string, number>()
   for (const room of rooms) {
-    if (!room.isActive || room.availableSpaces <= 0 || !['available', 'partially_available'].includes(room.availabilityStatus)) continue
+    if (!room.isActive || room.availableSpaces <= 0 || room.availabilityStatus !== 'available') continue
     eligibleRoomCounts.set(room.propertyId, (eligibleRoomCounts.get(room.propertyId) || 0) + 1)
   }
   const eligibleProperties = properties.filter((property) =>

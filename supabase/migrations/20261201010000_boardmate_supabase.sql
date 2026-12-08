@@ -50,7 +50,7 @@ create table if not exists public.rooms (
   gender_policy text not null,
   sharing_arrangement text not null,
   facilities text[] not null default '{}',
-  availability_status text not null check (availability_status in ('available', 'partially_available', 'occupied', 'temporarily_unavailable')),
+  availability_status text not null check (availability_status in ('available', 'occupied', 'temporarily_unavailable')),
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -252,7 +252,7 @@ create policy "Available rooms and own rooms are visible" on public.rooms
   for select to anon, authenticated using (
     public.is_admin()
     or owner_id = auth.uid()
-    or (is_active and available_spaces > 0 and availability_status in ('available', 'partially_available')
+    or (is_active and available_spaces > 0 and availability_status = 'available'
       and exists (select 1 from public.properties p where p.id = property_id and p.approval_status = 'approved'))
   );
 drop policy if exists "Approved owners manage own rooms" on public.rooms;
@@ -563,7 +563,7 @@ begin
   update public.rooms set
     current_occupants = new_current,
     available_spaces = maximum_occupants - new_current,
-    availability_status = case when maximum_occupants = new_current then 'occupied' when new_current = 0 then 'available' else 'partially_available' end,
+    availability_status = case when maximum_occupants = new_current then 'occupied' else 'available' end,
     updated_at = now()
   where id = selected_room.id;
   update public.bookings set booking_status = 'completed', payment_confirmed = true,

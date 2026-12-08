@@ -397,7 +397,7 @@ export function OwnerDashboard() {
   const { profile } = useAuth()
   const location = useLocation()
   const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 })
-  const [roomStats, setRoomStats] = useState({ total: 0, available: 0, partiallyAvailable: 0, occupied: 0, temporarilyUnavailable: 0 })
+  const [roomStats, setRoomStats] = useState({ total: 0, available: 0, occupied: 0, temporarilyUnavailable: 0 })
   const isPending = profile?.approvalStatus === 'pending'
   const approvalNotice = (location.state as { ownerApprovalNotice?: boolean } | null)?.ownerApprovalNotice === true
 
@@ -410,11 +410,10 @@ export function OwnerDashboard() {
       .then((rooms) => setRoomStats({
         total: rooms.length,
         available: rooms.filter((room) => room.availabilityStatus === 'available').length,
-        partiallyAvailable: rooms.filter((room) => room.availabilityStatus === 'partially_available').length,
         occupied: rooms.filter((room) => room.availabilityStatus === 'occupied').length,
         temporarilyUnavailable: rooms.filter((room) => room.availabilityStatus === 'temporarily_unavailable').length,
       }))
-      .catch(() => setRoomStats({ total: 0, available: 0, partiallyAvailable: 0, occupied: 0, temporarilyUnavailable: 0 }))
+      .catch(() => setRoomStats({ total: 0, available: 0, occupied: 0, temporarilyUnavailable: 0 }))
   }, [profile?.approvalStatus, profile?.uid])
 
   return (
@@ -457,10 +456,9 @@ export function OwnerDashboard() {
           <div><h2 className="text-lg font-bold text-slate-900">Room management</h2><p className="mt-1 text-sm text-slate-500">Track room capacity and availability across your properties.</p></div>
           <Link to="/owner/rooms" className={secondaryButtonClass}>Manage rooms</Link>
         </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Total rooms</p><p className="mt-2 text-2xl font-bold text-slate-900">{roomStats.total}</p></div>
           <div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs text-emerald-700">Available</p><p className="mt-2 text-2xl font-bold text-emerald-700">{roomStats.available}</p></div>
-          <div className="rounded-xl bg-amber-50 p-4"><p className="text-xs text-amber-700">Partially available</p><p className="mt-2 text-2xl font-bold text-amber-700">{roomStats.partiallyAvailable}</p></div>
           <div className="rounded-xl bg-rose-50 p-4"><p className="text-xs text-rose-700">Occupied</p><p className="mt-2 text-2xl font-bold text-rose-700">{roomStats.occupied}</p></div>
           <div className="rounded-xl bg-slate-100 p-4"><p className="text-xs text-slate-600">Temporarily unavailable</p><p className="mt-2 text-2xl font-bold text-slate-700">{roomStats.temporarilyUnavailable}</p></div>
         </div>

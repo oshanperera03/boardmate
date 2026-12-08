@@ -25,7 +25,7 @@ export function calculateAvailabilityStatus(
   if (temporarilyUnavailable) return 'temporarily_unavailable'
   const availableSpaces = calculateAvailableSpaces(maximumOccupants, currentOccupants)
   if (availableSpaces === 0) return 'occupied'
-  return currentOccupants === 0 ? 'available' : 'partially_available'
+  return 'available'
 }
 
 function validateRoomInput(input: RoomInput): void {

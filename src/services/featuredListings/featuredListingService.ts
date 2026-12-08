@@ -86,7 +86,7 @@ export async function getFeaturedPropertyReviewItems(): Promise<FeaturedProperty
       .in('property_id', propertyIds)
       .eq('is_active', true)
       .gt('available_spaces', 0)
-      .in('availability_status', ['available', 'partially_available']),
+      .eq('availability_status', 'available'),
   ])
   if (propertiesResult.error) throw propertiesResult.error
   if (profilesResult.error) throw profilesResult.error

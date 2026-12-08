@@ -18,7 +18,7 @@ export async function getAvailableRooms(): Promise<RoomDocument[]> {
     .select('*')
     .gt('available_spaces', 0)
     .eq('is_active', true)
-    .in('availability_status', ['available', 'partially_available'])
+    .eq('availability_status', 'available')
   if (error) throw error
   return (data ?? []).map((row) => fromDatabaseRow<RoomDocument>(row))
 }
@@ -41,7 +41,7 @@ export async function getAvailableRoomsForProperty(propertyId: string): Promise<
     .eq('property_id', propertyId)
     .gt('available_spaces', 0)
     .eq('is_active', true)
-    .in('availability_status', ['available', 'partially_available'])
+    .eq('availability_status', 'available')
   if (error) throw error
   return (data ?? []).map((row) => fromDatabaseRow<RoomDocument>(row))
 }

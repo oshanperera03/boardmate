@@ -13,7 +13,6 @@ import {
   getOwnerRoom,
   getOwnerRooms,
   updateRoom,
-  updateRoomAvailability,
 } from '../../services/rooms/roomService'
 import { uploadPropertyImages } from '../../services/storage/storageService'
 import type { PropertyDocument } from '../../types/property'
@@ -59,7 +58,6 @@ const facilityOptions: Array<{ value: RoomFacility; label: string }> = [
 
 const availabilityOptions: Array<{ value: RoomAvailabilityStatus; label: string }> = [
   { value: 'available', label: 'Available' },
-  { value: 'partially_available', label: 'Partially available' },
   { value: 'occupied', label: 'Occupied' },
   { value: 'temporarily_unavailable', label: 'Temporarily unavailable' },
 ]
@@ -202,7 +200,6 @@ function restoreRoomDraft(ownerId: string): { form: RoomFormValues; temporarilyU
 
 const statusTone: Record<RoomAvailabilityStatus, 'green' | 'amber' | 'red' | 'slate'> = {
   available: 'green',
-  partially_available: 'amber',
   occupied: 'red',
   temporarily_unavailable: 'slate',
 }
@@ -242,12 +239,11 @@ function RoomStats({ rooms }: { rooms: RoomDocument[] }) {
   const stats = [
     { label: 'Total rooms', value: rooms.length, tone: 'text-slate-900' },
     { label: 'Available', value: rooms.filter((room) => room.availabilityStatus === 'available').length, tone: 'text-emerald-600' },
-    { label: 'Partially available', value: rooms.filter((room) => room.availabilityStatus === 'partially_available').length, tone: 'text-amber-600' },
     { label: 'Occupied', value: rooms.filter((room) => room.availabilityStatus === 'occupied').length, tone: 'text-rose-600' },
     { label: 'Temporarily unavailable', value: rooms.filter((room) => room.availabilityStatus === 'temporarily_unavailable').length, tone: 'text-slate-600' },
   ]
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {stats.map((stat) => (
         <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-5">
           <p className="text-sm font-medium text-slate-500">{stat.label}</p>
@@ -296,16 +292,6 @@ export function OwnerRoomsPage() {
         && (!statusFilter || room.availabilityStatus === statusFilter)
     })
   }, [genderFilter, propertyFilter, propertyNames, rooms, search, statusFilter, typeFilter])
-
-  async function changeStatus(room: RoomDocument, status: RoomAvailabilityStatus) {
-    setError('')
-    try {
-      await updateRoomAvailability(room.id || '', status)
-      setRooms((current) => current.map((item) => item.id === room.id ? { ...item, availabilityStatus: status } : item))
-    } catch (issue) {
-      setError(getAppErrorMessage(issue))
-    }
-  }
 
   async function removeRoom(room: RoomDocument) {
     if (!room.id || !window.confirm(`Delete ${room.roomName}? This cannot be undone.`)) return
@@ -366,7 +352,6 @@ export function OwnerRoomsPage() {
                 <span className="text-xs text-slate-500">Last updated: {formatRoomTimestamp(room)}</span>
               </div>
               <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4">
-                <select aria-label={`Availability for ${room.roomName}`} value={room.availabilityStatus} onChange={(event) => void changeStatus(room, event.target.value as RoomAvailabilityStatus)} className="h-9 rounded-lg border border-slate-200 px-2 text-xs"><option value="" disabled>Update availability</option>{availabilityOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
                 <Link to={`/owner/rooms/${room.id}`} className={`${secondaryButtonClass} min-h-9 px-3 py-1.5 text-xs`}><Eye size={14} /> View</Link>
                 <Link to={`/owner/rooms/${room.id}/edit`} className={`${secondaryButtonClass} min-h-9 px-3 py-1.5 text-xs`}><Pencil size={14} /> Edit</Link>
                 <button type="button" onClick={() => void removeRoom(room)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50"><Trash2 size={14} /> Delete</button>

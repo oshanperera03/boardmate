@@ -28,6 +28,8 @@ export interface BookingDocument {
   securityDepositSnapshot?: number | null
   securityDepositRefundableSnapshot?: boolean | null
   studentTotalPaymentSnapshot?: number | null
+  bookingCreditAppliedSnapshot?: number
+  initialPaymentCreditAppliedSnapshot?: number
   financialAcknowledgedAt?: string | null
   visitStatus?: 'not_requested' | 'requested' | 'accepted' | 'rescheduled' | 'completed' | 'student_absent' | 'cancelled'
   visitRequestedAt?: string | null

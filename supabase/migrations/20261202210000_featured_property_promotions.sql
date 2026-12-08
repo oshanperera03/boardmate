@@ -80,7 +80,7 @@ begin
     select 1 from public.rooms r
     where r.property_id = target_property_id and r.owner_id = auth.uid()
       and r.is_active and r.available_spaces > 0
-      and r.availability_status in ('available', 'partially_available')
+      and r.availability_status = 'available'
   ) then raise exception 'The property needs an active room with available spaces before it can be promoted.'; end if;
   if exists (
     select 1 from public.featured_listings legacy_promotion
@@ -148,7 +148,7 @@ begin
         select 1 from public.rooms r
         where r.property_id = promotion.property_id
           and r.is_active and r.available_spaces > 0
-          and r.availability_status in ('available', 'partially_available')
+          and r.availability_status = 'available'
       )
   ) then raise exception 'This property is no longer eligible for promotion.'; end if;
 

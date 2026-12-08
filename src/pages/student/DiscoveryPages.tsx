@@ -65,12 +65,12 @@ const roomFacilities: Array<{ value: FacilityFilter; label: string }> = [
 ]
 
 type GenderFilter = 'all' | RoomGenderPolicy
-type AvailabilityFilter = 'all' | 'available' | 'partially_available'
+type AvailabilityFilter = 'all' | 'available'
 type DistanceFilter = 'any' | '1' | '3' | '5' | '10'
 type FacilityFilter = RoomFacility | 'parking' | 'meals' | 'water'
 
 function roomStatusTone(status: RoomAvailabilityStatus): 'green' | 'amber' | 'red' | 'slate' {
-  return status === 'available' ? 'green' : status === 'partially_available' ? 'amber' : status === 'occupied' ? 'red' : 'slate'
+  return status === 'available' ? 'green' : status === 'occupied' ? 'red' : 'slate'
 }
 
 function roomStatusLabel(status: RoomAvailabilityStatus): string {
@@ -248,7 +248,7 @@ export function StudentSearchPage() {
             <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Gender policy<select value={gender} onChange={(event) => setGender(event.target.value as GenderFilter)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="all">All</option><option value="boys">Boys only</option><option value="girls">Girls only</option><option value="mixed">Mixed</option></select></label>
             <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Price range<select value={priceRange} onChange={(event) => setPriceRange(event.target.value)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="">Any price</option>{priceRanges.map((range) => <option key={range.value} value={range.value}>{range.label}</option>)}</select></label>
             <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Room type<select value={roomType} onChange={(event) => setRoomType(event.target.value)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="">All room types</option>{roomTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Availability<select value={availability} onChange={(event) => setAvailability(event.target.value as AvailabilityFilter)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="all">Any available space</option><option value="available">Fully available</option><option value="partially_available">Partially available</option></select></label>
+            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Availability<select value={availability} onChange={(event) => setAvailability(event.target.value as AvailabilityFilter)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="all">Any available space</option><option value="available">Available</option></select></label>
             <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Distance from campus<select value={distance} onChange={(event) => setDistance(event.target.value as DistanceFilter)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="any">Any distance</option><option value="1">Within 1 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option></select></label>
             <div><p className="text-sm font-semibold text-slate-700">Facilities</p><div className="mt-2 grid gap-2">{roomFacilities.map((facility) => <label key={facility.value} className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={selectedFacilities.includes(facility.value)} onChange={() => toggleFacility(facility.value)} className="size-4 rounded accent-[#183b63]" /> {facility.label}</label>)}</div></div>
           </div>
@@ -348,7 +348,7 @@ export function StudentPropertyDetailsPage({ ownerPreview = false }: { ownerPrev
                 room.propertyId === propertyId
                 && room.isActive
                 && room.availableSpaces > 0
-                && ['available', 'partially_available'].includes(room.availabilityStatus),
+                && room.availabilityStatus === 'available',
               ))
             : getAvailableRoomsForProperty(propertyId),
           getPropertyReviews(propertyId),

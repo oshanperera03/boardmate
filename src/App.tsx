@@ -14,11 +14,13 @@ const OwnerRequestsPage = lazy(() => import('./pages/admin/AdminPages').then((mo
 const PropertyRequestsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.PropertyRequestsPage })))
 const FeaturedListingApprovalsPage = lazy(() => import('./pages/admin/FeaturedListingApprovalsPage').then((module) => ({ default: module.FeaturedListingApprovalsPage })))
 const BookingCommissionApprovalsPage = lazy(() => import('./pages/admin/BookingCommissionApprovalsPage').then((module) => ({ default: module.BookingCommissionApprovalsPage })))
+const CreditRedemptionsPage = lazy(() => import('./pages/admin/CreditRedemptionsPage').then((module) => ({ default: module.CreditRedemptionsPage })))
 const OwnerDetailsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnerDetailsPage })))
 const RegisteredUsersPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.RegisteredUsersPage })))
 const OwnersListPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnersListPage })))
 
 const StudentDashboard = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.StudentDashboard })))
+const StudentCreditsPage = lazy(() => import('./pages/student/StudentCreditsPage').then((module) => ({ default: module.StudentCreditsPage })))
 const StudentSettingsPage = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.StudentSettingsPage })))
 const StudentSearchPage = lazy(() => import('./pages/student/DiscoveryPages').then((module) => ({ default: module.StudentSearchPage })))
 const StudentPropertyDetailsPage = lazy(() => import('./pages/student/DiscoveryPages').then((module) => ({ default: module.StudentPropertyDetailsPage })))
@@ -70,6 +72,7 @@ export default function App() {
           <Route path="/student/properties/:propertyId" element={<StudentPropertyDetailsPage />} />
           <Route path="/student/properties/:propertyId/book/:roomId" element={<BookingRequestPage />} />
           <Route path="/student/bookings" element={<StudentBookingsPage />} />
+          <Route path="/student/credits" element={<StudentCreditsPage />} />
           <Route path="/student/profile" element={<Navigate to="/student/settings" replace />} />
           <Route path="/student/settings" element={<StudentSettingsPage />} />
         </Route>
@@ -107,6 +110,7 @@ export default function App() {
           <Route path="/admin/properties" element={<PropertyRequestsPage />} />
           <Route path="/admin/featured-listings" element={<FeaturedListingApprovalsPage />} />
           <Route path="/admin/booking-payments" element={<BookingCommissionApprovalsPage />} />
+          <Route path="/admin/credit-redemptions" element={<CreditRedemptionsPage />} />
           <Route path="/admin/owners/:uid" element={<OwnerDetailsPage />} />
           <Route path="/admin/users" element={<RegisteredUsersPage />} />
           <Route path="/admin/approved" element={<OwnersListPage status="approved" />} />
