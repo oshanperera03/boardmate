@@ -13,7 +13,8 @@ import {
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ScrollReveal } from '../../components/animations/ScrollReveal'
-import { PageTitle, Alert, Field, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { PropertyPlaceholder } from '../../components/properties/PropertyPlaceholder'
+import { Alert, ContentFadeIn, Field, LoadingRegion, PageTitle, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonHeading, SkeletonImage, SkeletonParagraph, StatusPill } from '../../components/common/UI'
 import { campusOptions } from '../../constants/campuses'
 import { useAuth } from '../../contexts/AuthContext'
 import { logout, requestPasswordReset } from '../../services/auth/authService'
@@ -307,8 +308,20 @@ export function OwnerProfilePage() {
       />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       {loading ? (
-        <Spinner label="Loading your profile" />
-      ) : properties.length === 0 ? (
+        <LoadingRegion label="Loading your profile" className="grid gap-5 md:grid-cols-2">
+          {[1, 2].map((item) => (
+            <article key={item} aria-hidden="true" className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <SkeletonImage className="h-48 w-full rounded-none" />
+              <div className="space-y-3 p-5">
+                <SkeletonHeading className="h-5 w-2/3" />
+                <SkeletonBlock className="h-3 w-1/3 rounded-full" />
+                <SkeletonParagraph lines={2} />
+                <SkeletonBlock className="h-10 w-40 rounded-full" />
+              </div>
+            </article>
+          ))}
+        </LoadingRegion>
+      ) : error ? null : properties.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <Building2 className="mx-auto text-slate-400" size={30} />
           <h2 className="mt-4 text-xl font-bold text-slate-900">No properties to preview</h2>
@@ -316,11 +329,11 @@ export function OwnerProfilePage() {
           <Link to="/owner/properties/new" className={`${primaryButtonClass} mt-5`}><Plus size={16} /> Add New Property</Link>
         </div>
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="content-fade-in grid gap-5 md:grid-cols-2">
           {properties.map((property) => (
             <article key={property.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
               {property.images[0]
-                ? <img src={property.images[0]} alt={property.propertyName} className="h-48 w-full object-cover" />
+                ? <PropertyPlaceholder imageUrl={property.images[0]} alt={property.propertyName} className="h-48 w-full rounded-none" />
                 : <div className="grid h-48 place-items-center bg-slate-100 text-slate-500"><Building2 size={36} /></div>}
               <div className="p-5">
                 <div className="flex items-start justify-between gap-3">
@@ -442,6 +455,10 @@ export function OwnerDashboard() {
   const location = useLocation()
   const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 })
   const [roomStats, setRoomStats] = useState({ total: 0, available: 0, occupied: 0, temporarilyUnavailable: 0 })
+  const [propertyStatsLoading, setPropertyStatsLoading] = useState(true)
+  const [roomStatsLoading, setRoomStatsLoading] = useState(true)
+  const [propertyStatsError, setPropertyStatsError] = useState('')
+  const [roomStatsError, setRoomStatsError] = useState('')
   const isPending = profile?.approvalStatus === 'pending'
   const approvalNotice = (location.state as { ownerApprovalNotice?: boolean } | null)?.ownerApprovalNotice === true
 
@@ -449,7 +466,8 @@ export function OwnerDashboard() {
     if (!profile?.uid || profile.approvalStatus !== 'approved') return
     void getOwnerPropertyStats(profile.uid)
       .then(setStats)
-      .catch(() => setStats({ total: 0, pending: 0, approved: 0, rejected: 0 }))
+      .catch((issue: unknown) => setPropertyStatsError(getAppErrorMessage(issue)))
+      .finally(() => setPropertyStatsLoading(false))
     void getOwnerRooms(profile.uid)
       .then((rooms) => setRoomStats({
         total: rooms.length,
@@ -457,7 +475,8 @@ export function OwnerDashboard() {
         occupied: rooms.filter((room) => room.availabilityStatus === 'occupied').length,
         temporarilyUnavailable: rooms.filter((room) => room.availabilityStatus === 'temporarily_unavailable').length,
       }))
-      .catch(() => setRoomStats({ total: 0, available: 0, occupied: 0, temporarilyUnavailable: 0 }))
+      .catch((issue: unknown) => setRoomStatsError(getAppErrorMessage(issue)))
+      .finally(() => setRoomStatsLoading(false))
   }, [profile?.approvalStatus, profile?.uid])
 
   return (
@@ -496,19 +515,39 @@ export function OwnerDashboard() {
         <div className="mt-5 grid gap-6 md:grid-cols-2">
           <div className="reveal-text reveal-text-delay-1">
             <h3 className="font-serif text-lg text-[#242323]">Properties</h3>
-            <dl className="mt-2 divide-y divide-[#f1ece5]">
-              {[['Total', stats.total], ['Pending review', stats.pending], ['Approved', stats.approved], ['Needs attention', stats.rejected]].map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-3 py-2.5 text-sm"><dt className="text-[#77736e]">{label}</dt><dd className="font-semibold text-[#a95636]">{value}</dd></div>
-              ))}
-            </dl>
+            {isPending ? (
+              <p className="mt-2 text-sm text-slate-500">Property statistics will appear after your account is approved.</p>
+            ) : propertyStatsLoading ? (
+              <LoadingRegion label="Loading property statistics" className="mt-2 divide-y divide-[#f1ece5]">
+                {[1, 2, 3, 4].map((item) => <div key={item} aria-hidden="true" className="flex items-center justify-between gap-3 py-2.5"><SkeletonBlock className="h-3 w-28 rounded-full" /><SkeletonBlock className="h-4 w-10 rounded-full" /></div>)}
+              </LoadingRegion>
+            ) : propertyStatsError ? <div className="mt-3"><Alert>{propertyStatsError}</Alert></div> : (
+              <ContentFadeIn>
+                <dl className="mt-2 divide-y divide-[#f1ece5]">
+                  {[['Total', stats.total], ['Pending review', stats.pending], ['Approved', stats.approved], ['Needs attention', stats.rejected]].map(([label, value]) => (
+                    <div key={label} className="flex items-center justify-between gap-3 py-2.5 text-sm"><dt className="text-[#77736e]">{label}</dt><dd className="font-semibold text-[#a95636]">{value}</dd></div>
+                  ))}
+                </dl>
+              </ContentFadeIn>
+            )}
           </div>
           <div className="reveal-text reveal-text-delay-2">
             <h3 className="font-serif text-lg text-[#242323]">Rooms</h3>
-            <dl className="mt-2 divide-y divide-[#f1ece5]">
-              {[['Total rooms', roomStats.total], ['Available', roomStats.available], ['Occupied', roomStats.occupied], ['Temporarily unavailable', roomStats.temporarilyUnavailable]].map(([label, value]) => (
-                <div key={label} className="flex items-center justify-between gap-3 py-2.5 text-sm"><dt className="text-[#77736e]">{label}</dt><dd className="font-semibold text-[#a95636]">{value}</dd></div>
-              ))}
-            </dl>
+            {isPending ? (
+              <p className="mt-2 text-sm text-slate-500">Room statistics will appear after your account is approved.</p>
+            ) : roomStatsLoading ? (
+              <LoadingRegion label="Loading room statistics" className="mt-2 divide-y divide-[#f1ece5]">
+                {[1, 2, 3, 4].map((item) => <div key={item} aria-hidden="true" className="flex items-center justify-between gap-3 py-2.5"><SkeletonBlock className="h-3 w-28 rounded-full" /><SkeletonBlock className="h-4 w-10 rounded-full" /></div>)}
+              </LoadingRegion>
+            ) : roomStatsError ? <div className="mt-3"><Alert>{roomStatsError}</Alert></div> : (
+              <ContentFadeIn>
+                <dl className="mt-2 divide-y divide-[#f1ece5]">
+                  {[['Total rooms', roomStats.total], ['Available', roomStats.available], ['Occupied', roomStats.occupied], ['Temporarily unavailable', roomStats.temporarilyUnavailable]].map(([label, value]) => (
+                    <div key={label} className="flex items-center justify-between gap-3 py-2.5 text-sm"><dt className="text-[#77736e]">{label}</dt><dd className="font-semibold text-[#a95636]">{value}</dd></div>
+                  ))}
+                </dl>
+              </ContentFadeIn>
+            )}
           </div>
         </div>
       </ScrollReveal>
@@ -1009,8 +1048,22 @@ export function OwnerPropertiesPage() {
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">Loading your properties…</div>
-      ) : properties.length === 0 ? (
+        <LoadingRegion label="Loading your properties" className="space-y-5">
+          {[1, 2].map((item) => (
+            <article key={item} aria-hidden="true" className="grid overflow-hidden rounded-2xl border border-slate-200 bg-white md:grid-cols-[220px_1fr]">
+              <SkeletonImage className="h-48 w-full rounded-none md:h-full" />
+              <div className="space-y-4 p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex-1 space-y-3"><SkeletonHeading className="h-6 w-2/3" /><SkeletonBlock className="h-3 w-1/3 rounded-full" /></div>
+                  <SkeletonBlock className="h-6 w-20 rounded-full" />
+                </div>
+                <SkeletonParagraph lines={2} />
+                <div className="flex gap-3"><SkeletonBlock className="h-10 w-32 rounded-full" /><SkeletonBlock className="h-10 w-32 rounded-full" /></div>
+              </div>
+            </article>
+          ))}
+        </LoadingRegion>
+      ) : error ? null : properties.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <Building2 className="mx-auto text-slate-400" size={30} />
           <h2 className="mt-4 text-xl font-bold text-slate-900">No properties yet</h2>
@@ -1018,13 +1071,13 @@ export function OwnerPropertiesPage() {
           <Link to="/owner/properties/new" className={`${primaryButtonClass} mt-5`}><Plus size={16} /> Add New Property</Link>
         </div>
       ) : (
-        <div className="grid gap-5">
+        <div className="content-fade-in grid gap-5">
           {properties.map((property) => (
             <article key={property.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
               <div className="grid gap-4 md:grid-cols-[220px_1fr]">
                 <div className="h-full min-h-[180px] bg-slate-100">
                   {property.images[0] ? (
-                    <img src={property.images[0]} alt={property.propertyName} className="h-full w-full object-cover" />
+                    <PropertyPlaceholder imageUrl={property.images[0]} alt={property.propertyName} className="h-full min-h-[180px] w-full rounded-none" />
                   ) : (
                     <div className="flex h-full items-center justify-center text-sm font-semibold text-slate-500">No image</div>
                   )}

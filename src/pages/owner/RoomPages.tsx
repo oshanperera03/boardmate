@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Building2, Eye, Filter, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChoiceGroup } from '../../components/forms/ChoiceGroup'
-import { Alert, Field, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { Alert, Field, LoadingRegion, PageTitle, PageTitleSkeleton, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonForm, SkeletonHeading, SkeletonImage, SkeletonParagraph, SkeletonStat, StatusPill } from '../../components/common/UI'
+import { PropertyPlaceholder } from '../../components/properties/PropertyPlaceholder'
 import { useAuth } from '../../contexts/AuthContext'
 import { getOwnerProperties } from '../../services/properties/propertyService'
 import {
@@ -260,6 +261,7 @@ export function OwnerRoomsPage() {
   const [rooms, setRooms] = useState<RoomDocument[]>([])
   const [properties, setProperties] = useState<PropertyDocument[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
   const [propertyFilter, setPropertyFilter] = useState('')
@@ -276,7 +278,7 @@ export function OwnerRoomsPage() {
         setRooms(roomItems)
         setProperties(propertyItems)
       })
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .catch((issue: unknown) => { setLoadFailed(true); setError(getAppErrorMessage(issue)) })
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -305,7 +307,6 @@ export function OwnerRoomsPage() {
   }
 
   if (!ownerOnly(profile)) return <Alert>Only approved and active owners can manage rooms.</Alert>
-  if (loading) return <Spinner label="Loading your rooms" />
 
   return (
     <>
@@ -313,7 +314,11 @@ export function OwnerRoomsPage() {
       {successMessage && <div className="mb-5"><Alert type="success">{successMessage}</Alert></div>}
       {draftCleanupWarning && <div className="mb-5"><Alert>We couldn’t clear the saved room draft. It may reappear when you register another room.</Alert></div>}
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
-      <RoomStats rooms={rooms} />
+      {loading ? (
+        <LoadingRegion label="Loading room statistics" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((item) => <SkeletonStat key={item} />)}
+        </LoadingRegion>
+      ) : loadFailed ? null : <RoomStats rooms={rooms} />}
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
           <div className="relative min-w-[220px] flex-1"><Search className="absolute left-3 top-3 size-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search rooms or properties" className="h-10 w-full rounded-lg border border-[#e8e1d8] pl-9 pr-3 text-sm outline-none focus:border-[#d36a45]" /></div>
@@ -324,7 +329,19 @@ export function OwnerRoomsPage() {
           <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className="h-10 rounded-lg border border-slate-200 px-3 text-sm"><option value="">All statuses</option>{availabilityOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
         </div>
       </section>
-      {filteredRooms.length === 0 ? (
+      {loading ? (
+        <LoadingRegion label="Loading your rooms" className="mt-6 grid gap-4 lg:grid-cols-2">
+          {[1, 2, 3, 4].map((item) => (
+            <article key={item} aria-hidden="true" className="rounded-2xl border border-slate-200 bg-white p-5">
+              <SkeletonImage className="mb-4 h-40 w-full rounded-xl" />
+              <div className="flex items-start justify-between gap-3"><div className="flex-1 space-y-3"><SkeletonHeading className="h-5 w-2/3" /><SkeletonBlock className="h-3 w-1/2 rounded-full" /></div><SkeletonBlock className="h-6 w-24 rounded-full" /></div>
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">{[1, 2, 3, 4, 5, 6].map((field) => <SkeletonBlock key={field} className="h-10 rounded-lg" />)}</div>
+              <SkeletonParagraph lines={1} className="mt-4" />
+              <div className="mt-5 flex gap-2 border-t border-slate-100 pt-4"><SkeletonBlock className="h-9 w-20 rounded-lg" /><SkeletonBlock className="h-9 w-20 rounded-lg" /></div>
+            </article>
+          ))}
+        </LoadingRegion>
+      ) : loadFailed ? null : filteredRooms.length === 0 ? (
         <div className="mt-6 rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <Building2 className="mx-auto text-slate-400" size={30} />
           <h2 className="mt-4 text-xl font-bold text-slate-900">{rooms.length ? 'No rooms match your filters' : 'No rooms registered yet'}</h2>
@@ -332,10 +349,10 @@ export function OwnerRoomsPage() {
           {!rooms.length && <Link to="/owner/rooms/new" className={`${primaryButtonClass} mt-5`}><Plus size={16} /> Add room</Link>}
         </div>
       ) : (
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
+        <div className="content-fade-in mt-6 grid gap-4 lg:grid-cols-2">
           {filteredRooms.map((room) => (
             <article key={room.id} className="rounded-2xl border border-slate-200 bg-white p-5">
-              {room.imageUrl && <img src={room.imageUrl} alt={`${room.roomName} room`} className="mb-4 h-40 w-full rounded-xl object-cover" />}
+              {room.imageUrl && <PropertyPlaceholder imageUrl={room.imageUrl} alt={`${room.roomName} room`} className="mb-4 h-40 w-full" />}
               <div className="flex items-start justify-between gap-3">
                 <div><h2 className="text-lg font-bold text-slate-900">{room.roomName}</h2><p className="mt-1 text-sm text-slate-500">{propertyNames.get(room.propertyId) || 'Unknown property'} · {roomTypeLabel(room.roomType)}</p></div>
                 <StatusPill tone={statusTone[room.availabilityStatus]}>{statusLabel(room.availabilityStatus)}</StatusPill>
@@ -498,7 +515,16 @@ export function RoomFormPage() {
   }
 
   if (!ownerOnly(profile)) return <Alert>Only approved and active owners can manage rooms.</Alert>
-  if (loading) return <Spinner label="Loading room form" />
+  if (loading) {
+    return (
+      <>
+        <PageTitle eyebrow="Owner workspace" title={roomId ? 'Edit room' : 'Register a room'} description="Keep pricing, capacity and room availability information accurate." />
+        <LoadingRegion label="Loading room form">
+          <SkeletonForm fields={6} className="mx-auto max-w-4xl" />
+        </LoadingRegion>
+      </>
+    )
+  }
 
   const capacityEntered = form.maximumOccupants !== ''
   const maximumOccupants = Number(form.maximumOccupants)
@@ -639,7 +665,25 @@ export function RoomDetailsPage() {
       .finally(() => setLoading(false))
   }, [profile?.uid, roomId])
   if (!ownerOnly(profile)) return <Alert>Only approved and active owners can manage rooms.</Alert>
-  if (loading) return <Spinner label="Loading room details" />
+  if (loading) {
+    return (
+      <LoadingRegion label="Loading room details">
+        <PageTitleSkeleton />
+        <div className="grid max-w-4xl gap-5 lg:grid-cols-2">
+          <section aria-hidden="true" className="rounded-2xl border border-slate-200 bg-white p-6">
+            <SkeletonImage className="mb-5 h-48 w-full rounded-xl" />
+            <SkeletonHeading className="h-6 w-1/2" />
+            <SkeletonParagraph lines={6} className="mt-6" />
+          </section>
+          <section aria-hidden="true" className="rounded-2xl border border-slate-200 bg-white p-6">
+            <SkeletonHeading className="h-5 w-2/3" />
+            <SkeletonParagraph lines={3} className="mt-4" />
+            <SkeletonParagraph lines={4} className="mt-6" />
+          </section>
+        </div>
+      </LoadingRegion>
+    )
+  }
   if (!room) return <Alert>{error || 'Room not found.'}</Alert>
   const property = properties.find((item) => item.id === room.propertyId)
   return (
@@ -650,8 +694,8 @@ export function RoomDetailsPage() {
           <StatusPill tone="blue">New room</StatusPill>
         </div>
       )}
-      <div className="grid max-w-4xl gap-5 lg:grid-cols-2">
-        <section className="rounded-2xl border border-slate-200 bg-white p-6">{room.imageUrl && <img src={room.imageUrl} alt={`${room.roomName} room`} className="mb-5 h-48 w-full rounded-xl object-cover" />}<div className="flex items-start justify-between gap-3"><div><p className="text-sm text-slate-500">{property?.propertyName || 'Property'}</p><h2 className="mt-1 text-xl font-bold text-slate-900">{roomTypeLabel(room.roomType)}</h2></div><StatusPill tone={statusTone[room.availabilityStatus]}>{statusLabel(room.availabilityStatus)}</StatusPill></div><dl className="mt-6 grid grid-cols-2 gap-4 text-sm"><div><dt className="text-slate-500">Monthly rent</dt><dd className="mt-1 font-semibold">{formatPrice(room.monthlyPrice)}</dd></div><div><dt className="text-slate-500">Advance</dt><dd className="mt-1 font-semibold">{formatPrice(room.advancePayment)}</dd></div><div><dt className="text-slate-500">Maximum occupants</dt><dd className="mt-1 font-semibold">{room.maximumOccupants}</dd></div><div><dt className="text-slate-500">Current occupants</dt><dd className="mt-1 font-semibold">{room.currentOccupants}</dd></div><div><dt className="text-slate-500">Available spaces</dt><dd className="mt-1 font-semibold">{room.availableSpaces}</dd></div><div><dt className="text-slate-500">Gender policy</dt><dd className="mt-1 font-semibold capitalize">{room.genderPolicy}</dd></div></dl></section>
+      <div className="content-fade-in grid max-w-4xl gap-5 lg:grid-cols-2">
+        <section className="rounded-2xl border border-slate-200 bg-white p-6">{room.imageUrl && <PropertyPlaceholder imageUrl={room.imageUrl} alt={`${room.roomName} room`} className="mb-5 h-48 w-full" />}<div className="flex items-start justify-between gap-3"><div><p className="text-sm text-slate-500">{property?.propertyName || 'Property'}</p><h2 className="mt-1 text-xl font-bold text-slate-900">{roomTypeLabel(room.roomType)}</h2></div><StatusPill tone={statusTone[room.availabilityStatus]}>{statusLabel(room.availabilityStatus)}</StatusPill></div><dl className="mt-6 grid grid-cols-2 gap-4 text-sm"><div><dt className="text-slate-500">Monthly rent</dt><dd className="mt-1 font-semibold">{formatPrice(room.monthlyPrice)}</dd></div><div><dt className="text-slate-500">Advance</dt><dd className="mt-1 font-semibold">{formatPrice(room.advancePayment)}</dd></div><div><dt className="text-slate-500">Maximum occupants</dt><dd className="mt-1 font-semibold">{room.maximumOccupants}</dd></div><div><dt className="text-slate-500">Current occupants</dt><dd className="mt-1 font-semibold">{room.currentOccupants}</dd></div><div><dt className="text-slate-500">Available spaces</dt><dd className="mt-1 font-semibold">{room.availableSpaces}</dd></div><div><dt className="text-slate-500">Gender policy</dt><dd className="mt-1 font-semibold capitalize">{room.genderPolicy}</dd></div></dl></section>
         <section className="rounded-2xl border border-slate-200 bg-white p-6"><h2 className="font-bold text-slate-900">Facilities and payment conditions</h2><p className="mt-3 text-sm text-slate-600">{room.facilities.length ? room.facilities.map((facility) => facility.replaceAll('_', ' ')).join(', ') : 'No facilities listed.'}</p><dl className="mt-6 grid gap-3 text-sm"><div className="flex justify-between gap-4"><dt className="text-slate-500">Utilities included</dt><dd className="font-semibold">{room.utilitiesIncluded ? 'Yes' : 'No'}</dd></div><div className="flex justify-between gap-4"><dt className="text-slate-500">Sharing arrangement</dt><dd className="font-semibold capitalize">{room.sharingArrangement.replace('_', ' ')}</dd></div><div className="flex justify-between gap-4"><dt className="text-slate-500">Last updated</dt><dd className="font-semibold">{formatRoomTimestamp(room)}</dd></div></dl></section>
       </div>
     </>

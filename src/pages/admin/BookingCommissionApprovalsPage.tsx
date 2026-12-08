@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, ChevronDown, Clock3, XCircle } from 'lucide-react'
-import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { Alert, ContentFadeIn, LoadingRegion, PageTitle, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonHeading, SkeletonParagraph, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   getBookingCommissionPaymentHistory,
@@ -78,8 +78,24 @@ export function BookingCommissionApprovalsPage() {
       />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       {message && <div className="mb-5"><Alert type="success">{message}</Alert></div>}
-      {loading ? <Spinner label="Loading booking payment records" /> : (
-        <div className="space-y-8">
+      {loading ? (
+        <LoadingRegion label="Loading booking payment records" className="space-y-8">
+          {[1, 2].map((section) => (
+            <section key={section} aria-hidden="true">
+              <SkeletonHeading className="mb-4 h-6 w-56" />
+              {[1, 2].map((item) => (
+                <article key={item} className="mb-4 rounded-xl border border-slate-200 bg-white p-5">
+                  <div className="flex items-start justify-between gap-3"><div className="flex-1 space-y-3"><SkeletonBlock className="h-3 w-36 rounded-full" /><SkeletonHeading className="h-5 w-48 max-w-full" /><SkeletonBlock className="h-3 w-56 max-w-full rounded-full" /></div><SkeletonBlock className="h-6 w-28 rounded-full" /></div>
+                  <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-3">{[1, 2, 3].map((field) => <SkeletonBlock key={field} className="h-10 rounded-lg" />)}</div>
+                  <SkeletonBlock className="mt-4 h-40 w-full max-w-sm rounded-lg" />
+                  <SkeletonParagraph lines={1} className="mt-4" />
+                </article>
+              ))}
+            </section>
+          ))}
+        </LoadingRegion>
+      ) : error && requests.length === 0 && history.length === 0 ? null : (
+        <ContentFadeIn className="space-y-8">
           <section>
             <h2 className="mb-4 text-lg font-bold text-slate-900">Awaiting review</h2>
             {requests.length === 0 ? (
@@ -88,7 +104,7 @@ export function BookingCommissionApprovalsPage() {
                 <p className="mt-3 font-semibold text-slate-800">No booking payment proofs awaiting review</p>
               </div>
             ) : (
-              <div className="grid gap-4">
+              <ContentFadeIn className="grid gap-4">
                 {requests.map((request) => (
                   <article key={request.booking.id} className="rounded-xl border border-slate-200 bg-white p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -122,7 +138,7 @@ export function BookingCommissionApprovalsPage() {
                     </div>
                   </article>
                 ))}
-              </div>
+              </ContentFadeIn>
             )}
           </section>
 
@@ -174,7 +190,7 @@ export function BookingCommissionApprovalsPage() {
               </div>
             )}
           </section>
-        </div>
+        </ContentFadeIn>
       )}
     </>
   )

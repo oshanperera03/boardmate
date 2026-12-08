@@ -29,7 +29,7 @@ import {
 import type { BookingDocument, BookingStatus } from '../../types/booking'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomDocument } from '../../types/room'
-import { Alert, Field, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { Alert, Field, LoadingRegion, PageTitle, PageTitleSkeleton, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonHeading, SkeletonParagraph, SkeletonStat, SkeletonWidget, StatusPill } from '../../components/common/UI'
 import { getAppErrorMessage } from '../../utils/validation'
 import { toDate } from '../../services/supabase/helpers'
 import { calculateFinancialBreakdown } from '../../utils/financial'
@@ -79,6 +79,7 @@ export function StudentBookingsPage() {
   const [expandedBookingId, setExpandedBookingId] = useState<string | null>(null)
   const [filter, setFilter] = useState<'all' | BookingStatus>('all')
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const studentId = profile?.uid
@@ -86,14 +87,20 @@ export function StudentBookingsPage() {
   const load = useCallback(async () => {
     if (!studentId) return
     setLoading(true)
+    setLoadFailed(false)
     setError('')
     try {
       const items = await getStudentBookings(studentId)
       setBookings(items)
-      const names = await getBookingNames(items.map((booking) => booking.propertyId), items.map((booking) => booking.roomId))
-      setPropertyNames(names.propertyNames)
-      setRoomNames(names.roomNames)
+      try {
+        const names = await getBookingNames(items.map((booking) => booking.propertyId), items.map((booking) => booking.roomId))
+        setPropertyNames(names.propertyNames)
+        setRoomNames(names.roomNames)
+      } catch (issue) {
+        setError(getAppErrorMessage(issue))
+      }
     } catch (issue) {
+      setLoadFailed(true)
       setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
@@ -208,10 +215,22 @@ export function StudentBookingsPage() {
           <button key={status} type="button" onClick={() => setFilter(status)} className={`rounded-full px-3 py-2 text-xs font-semibold capitalize ${filter === status ? 'bg-[#242323] text-white' : 'border border-[#e8e1d8] bg-white text-slate-600'}`}>{status}</button>
         ))}
       </div>
-      {loading ? <Spinner label="Loading bookings" /> : filtered.length === 0 ? (
+      {loading ? (
+        <LoadingRegion label="Loading bookings" className="grid gap-4">
+          {[1, 2, 3].map((item) => (
+            <article key={item} aria-hidden="true" className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex-1 space-y-3"><SkeletonHeading className="h-5 w-48 max-w-full" /><SkeletonBlock className="h-3 w-32 rounded-full" /></div>
+                <SkeletonBlock className="h-6 w-24 rounded-full" />
+              </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2"><SkeletonBlock className="h-16 rounded-xl" /><SkeletonBlock className="h-16 rounded-xl" /></div>
+            </article>
+          ))}
+        </LoadingRegion>
+      ) : loadFailed ? null : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><CalendarDays className="mx-auto text-slate-400" /><h2 className="mt-3 text-lg font-bold text-slate-900">No bookings found</h2><p className="mt-2 text-sm text-slate-500">Submit a booking request from an available room.</p></div>
       ) : (
-        <div className="grid gap-4">
+        <div className="content-fade-in grid gap-4">
           {filtered.map((booking) => {
             const bookingKey = booking.id || booking.bookingId
             const expanded = expandedBookingId === bookingKey
@@ -365,6 +384,7 @@ export function OwnerBookingsPage() {
   const [roomNames, setRoomNames] = useState<Record<string, string>>({})
   const [filter, setFilter] = useState<'all' | 'new' | 'pending' | 'accepted' | 'history'>('all')
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [rescheduleBookingId, setRescheduleBookingId] = useState('')
@@ -374,14 +394,20 @@ export function OwnerBookingsPage() {
   const load = useCallback(async () => {
     if (!ownerId) return
     setLoading(true)
+    setLoadFailed(false)
     setError('')
     try {
       const items = await getOwnerBookings(ownerId)
       setBookings(items)
-      const names = await getBookingNames(items.map((booking) => booking.propertyId), items.map((booking) => booking.roomId))
-      setPropertyNames(names.propertyNames)
-      setRoomNames(names.roomNames)
+      try {
+        const names = await getBookingNames(items.map((booking) => booking.propertyId), items.map((booking) => booking.roomId))
+        setPropertyNames(names.propertyNames)
+        setRoomNames(names.roomNames)
+      } catch (issue) {
+        setError(getAppErrorMessage(issue))
+      }
     } catch (issue) {
+      setLoadFailed(true)
       setError(getAppErrorMessage(issue))
     } finally {
       setLoading(false)
@@ -497,20 +523,36 @@ export function OwnerBookingsPage() {
       <PageTitle eyebrow="Owner workspace" title="Booking management" description="Review student requests and manage confirmed bookings." />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       {message && <div className="mb-4"><Alert type="success">{message}</Alert></div>}
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {[['Total', counts.total], ['Pending', counts.pending], ['Accepted', counts.accepted], ['Rejected', counts.rejected], ['Cancelled', counts.cancelled], ['Completed', counts.completed]].map(([label, count]) => (
-          <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold text-slate-900">{count}</p></div>
-        ))}
-      </div>
+      {loading ? (
+        <LoadingRegion label="Loading booking statistics" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[1, 2, 3, 4, 5, 6].map((item) => <SkeletonStat key={item} />)}
+        </LoadingRegion>
+      ) : loadFailed ? null : (
+        <div className="content-fade-in mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {[['Total', counts.total], ['Pending', counts.pending], ['Accepted', counts.accepted], ['Rejected', counts.rejected], ['Cancelled', counts.cancelled], ['Completed', counts.completed]].map(([label, count]) => (
+            <div key={String(label)} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold text-slate-900">{count}</p></div>
+          ))}
+        </div>
+      )}
       <div className="mb-5 flex flex-wrap gap-2">
         {(['all', 'new', 'pending', 'accepted', 'history'] as const).map((status) => (
           <button key={status} type="button" onClick={() => setFilter(status)} className={`rounded-full px-3 py-2 text-xs font-semibold capitalize ${filter === status ? 'bg-[#242323] text-white' : 'border border-[#e8e1d8] bg-white text-slate-600'}`}>{status}</button>
         ))}
       </div>
-      {loading ? <Spinner label="Loading booking requests" /> : filtered.length === 0 ? (
+      {loading ? (
+        <LoadingRegion label="Loading booking requests" className="grid gap-4">
+          {[1, 2, 3].map((item) => (
+            <article key={item} aria-hidden="true" className="rounded-2xl border border-slate-200 bg-white p-5">
+              <div className="flex items-start justify-between gap-3"><div className="flex-1 space-y-3"><SkeletonBlock className="h-3 w-36 rounded-full" /><SkeletonHeading className="h-5 w-48 max-w-full" /></div><SkeletonBlock className="h-6 w-24 rounded-full" /></div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{[1, 2, 3, 4].map((field) => <SkeletonBlock key={field} className="h-4 w-full rounded-full" />)}</div>
+              <SkeletonParagraph lines={2} className="mt-4" />
+            </article>
+          ))}
+        </LoadingRegion>
+      ) : loadFailed ? null : filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center"><CalendarDays className="mx-auto text-slate-400" /><h2 className="mt-3 text-lg font-bold text-slate-900">No booking requests found</h2></div>
       ) : (
-        <div className="grid gap-4">
+        <div className="content-fade-in grid gap-4">
           {filtered.map((booking) => (
             <article key={booking.id} className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -715,7 +757,7 @@ export function BookingRequestForm({
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Gross advance rent</span><strong className="text-slate-900">LKR {breakdown.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Initial booking payment</span><strong className="text-slate-900">LKR {breakdown.commissionAmount.toLocaleString('en-LK')}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Net amount payable to owner</span><strong className="text-slate-900">LKR {breakdown.netOwnerAmount.toLocaleString('en-LK')}</strong></p>
-            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Available booking credit</span><strong className="text-emerald-700">{creditLoading ? 'Loading…' : `LKR ${creditBalance.toLocaleString('en-LK')}`}</strong></p>
+            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Available booking credit</span><strong className="text-emerald-700">{creditLoading ? <><span role="status" className="sr-only">Loading booking credit</span><span aria-hidden="true" className="skeleton-shimmer inline-block h-4 w-24 rounded-full align-middle" /></> : `LKR ${creditBalance.toLocaleString('en-LK')}`}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Credit applied to initial payment</span><strong className="text-emerald-700">LKR {creditApplied.toLocaleString('en-LK')}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Initial payment due</span><strong className="text-slate-900">LKR {initialPaymentDue.toLocaleString('en-LK')}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Advance rent due to owner</span><strong className="text-slate-900">LKR {breakdown.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
@@ -831,8 +873,16 @@ export function BookingRequestPage() {
       .finally(() => setLoading(false))
   }, [propertyId, roomId])
 
-  if (!profile) return <Spinner label="Loading student booking" />
-  if (loading) return <Spinner label="Loading booking details" />
+  if (!profile) return <Alert>Your student profile could not be loaded.</Alert>
+  if (loading) {
+    return (
+      <LoadingRegion label="Loading booking details" className="space-y-5">
+        <PageTitleSkeleton />
+        <div className="mx-auto max-w-3xl"><SkeletonWidget rows={4} /></div>
+        <div className="mx-auto max-w-3xl"><SkeletonBlock className="h-11 w-full rounded-xl" /></div>
+      </LoadingRegion>
+    )
+  }
   if (error) return <Alert>{error}</Alert>
   if (!property || !room) return <Alert>This booking option is no longer available.</Alert>
 

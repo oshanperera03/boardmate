@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, Clock3, Sparkles, XCircle } from 'lucide-react'
-import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { Alert, ContentFadeIn, LoadingRegion, PageTitle, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonHeading, SkeletonParagraph, StatusPill } from '../../components/common/UI'
 import {
   getLegacyFeaturedListingReviewItems,
   getFeaturedPropertyReviewItems,
@@ -123,14 +123,26 @@ export function FeaturedListingApprovalsPage() {
       />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       {message && <div className="mb-5"><Alert type="success">{message}</Alert></div>}
-      {loading ? <Spinner label="Loading property promotion requests" /> : requests.length === 0 ? (
+      {loading ? (
+        <LoadingRegion label="Loading property promotion requests" className="grid gap-4">
+          {[1, 2, 3].map((item) => (
+            <article key={item} aria-hidden="true" className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex-1 space-y-3"><SkeletonBlock className="h-3 w-36 rounded-full" /><SkeletonHeading className="h-5 w-56 max-w-full" /><SkeletonBlock className="h-3 w-48 max-w-full rounded-full" /></div><SkeletonBlock className="h-6 w-40 rounded-full" /></div>
+              <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-4 sm:grid-cols-4">{[1, 2, 3, 4].map((field) => <SkeletonBlock key={field} className="h-10 rounded-lg" />)}</div>
+              <SkeletonBlock className="mt-4 h-40 w-full max-w-sm rounded-lg" />
+              <SkeletonParagraph lines={1} className="mt-4" />
+              <div className="mt-4 flex justify-end gap-3"><SkeletonBlock className="h-10 w-24 rounded-full" /><SkeletonBlock className="h-10 w-24 rounded-full" /></div>
+            </article>
+          ))}
+        </LoadingRegion>
+      ) : requests.length === 0 && !legacyRequests.length && error ? null : requests.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
           <Sparkles className="mx-auto text-slate-400" size={30} />
           <h2 className="mt-3 text-lg font-bold text-slate-900">No new property promotions awaiting review</h2>
           <p className="mt-2 text-sm text-slate-500">Owner payment proofs will appear here.</p>
         </div>
       ) : (
-        <div className="grid gap-4">
+        <ContentFadeIn className="grid gap-4">
           {requests.map(({ promotion, propertyName, propertyCity, ownerName, ownerEmail, paymentProofUrl, canApprove }) => (
             <article key={promotion.propertyId} className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -176,7 +188,7 @@ export function FeaturedListingApprovalsPage() {
               </div>
             </article>
           ))}
-        </div>
+        </ContentFadeIn>
       )}
       {legacyRequests.length > 0 && (
         <section className="mt-8">

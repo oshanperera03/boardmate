@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Building2, CheckCircle2, Clock3, Sparkles } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { Alert, ContentFadeIn, LoadingRegion, PageTitle, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonHeading, SkeletonParagraph, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   getOwnerFeaturedProperties,
@@ -53,6 +53,7 @@ export function FeaturedListingPage() {
   const [selectedDateRange, setSelectedDateRange] = useState('')
   const [minimumStartDate] = useState(() => getLocalDateInputValue(new Date()))
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState(false)
   const [busyPropertyId, setBusyPropertyId] = useState('')
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
@@ -82,7 +83,7 @@ export function FeaturedListingPage() {
             && new Date(promotion.expiresAt).getTime() > now)
           .map((promotion) => promotion.propertyId))
       })
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .catch((issue: unknown) => { setLoadError(true); setError(getAppErrorMessage(issue)) })
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
@@ -142,7 +143,6 @@ export function FeaturedListingPage() {
   }
 
   if (!profile || profile.role !== 'owner') return <Alert>Only boarding owners can request property promotions.</Alert>
-  if (loading) return <Spinner label="Loading your properties" />
 
   return (
     <>
@@ -169,7 +169,19 @@ export function FeaturedListingPage() {
         <h2 className="text-lg font-bold text-slate-900">Choose a property to promote</h2>
         <span className="text-sm text-slate-500">LKR 200 per property · 7 days</span>
       </div>
-      {eligibleProperties.length === 0 ? (
+      {loading ? (
+        <LoadingRegion label="Loading your properties" className="grid gap-4">
+          {[1, 2, 3].map((item) => (
+            <article key={item} aria-hidden="true" className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="min-w-0 flex-1 space-y-3"><SkeletonBlock className="h-3 w-44 rounded-full" /><SkeletonHeading className="h-5 w-56 max-w-full" /><SkeletonBlock className="h-3 w-2/3 rounded-full" /></div>
+                <SkeletonBlock className="h-10 w-36 rounded-full" />
+              </div>
+              <SkeletonParagraph lines={2} className="mt-4 max-w-xl" />
+            </article>
+          ))}
+        </LoadingRegion>
+      ) : loadError ? null : eligibleProperties.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <Building2 className="mx-auto text-slate-400" size={30} />
           <h3 className="mt-3 font-bold text-slate-900">No eligible properties yet</h3>
@@ -177,7 +189,7 @@ export function FeaturedListingPage() {
           <Link to="/owner/rooms" className={`${secondaryButtonClass} mt-4`}>Manage rooms</Link>
         </div>
       ) : (
-        <div className="grid gap-4">
+        <ContentFadeIn className="grid gap-4">
           {eligibleProperties.map((property) => {
             const propertyId = property.id || ''
             const promotion = promotionByPropertyId.get(propertyId)
@@ -276,7 +288,7 @@ export function FeaturedListingPage() {
               </article>
             )
           })}
-        </div>
+        </ContentFadeIn>
       )}
     </>
   )

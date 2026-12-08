@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import type { UserRole } from '../../types/user'
-import { Spinner } from '../common/UI'
+import { PublicPageSkeleton, WorkspaceShellSkeleton } from '../common/UI'
 
 function homePath(role: UserRole, approvalStatus: string, accountStatus: string): string {
   if (accountStatus === 'suspended') return role === 'owner' ? '/owner/settings' : '/account-suspended'
@@ -20,7 +20,7 @@ export function ProtectedRoute({
 }) {
   const { authUser, profile, loading, profileError } = useAuth()
   const location = useLocation()
-  if (loading) return <Spinner />
+  if (loading) return <WorkspaceShellSkeleton />
   if (!authUser) {
     const loginPath = role === 'admin' ? '/admin/login' : role === 'owner' ? '/owner/login' : '/login'
     return <Navigate to={loginPath} replace state={{ from: location.pathname }} />
@@ -50,7 +50,7 @@ export function ProtectedRoute({
 
 export function AuthenticatedRedirect() {
   const { authUser, profile, loading } = useAuth()
-  if (loading) return <Spinner />
+  if (loading) return <PublicPageSkeleton />
   if (!authUser || !profile) return <Outlet />
   return <Navigate to={homePath(profile.role, profile.approvalStatus, profile.accountStatus)} replace />
 }

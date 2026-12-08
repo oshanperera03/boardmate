@@ -6,10 +6,10 @@ import { useAuth } from '../../contexts/AuthContext'
 import { login, loginAsAdmin, logout, register, requestPasswordReset } from '../../services/auth/authService'
 import { getPublicPlatformStats } from '../../services/discovery/discoveryService'
 import { getAppErrorMessage, emailPattern, sriLankanPhonePattern, strongPasswordPattern } from '../../utils/validation'
-import { Alert, Brand, Field, primaryButtonClass, secondaryButtonClass, Spinner } from '../../components/common/UI'
+import { Alert, Brand, Field, primaryButtonClass, secondaryButtonClass, SkeletonBlock, WorkspaceShellSkeleton } from '../../components/common/UI'
 import { AuthCard } from '../../components/auth/AuthCard'
 
-function AnimatedCount({ value }: { value: number | null }) {
+function AnimatedCount({ value, loading }: { value: number | null; loading: boolean }) {
   const [count, setCount] = useState(0)
 
   useEffect(() => {
@@ -38,12 +38,14 @@ function AnimatedCount({ value }: { value: number | null }) {
     ? count.toLocaleString('en-LK')
     : `${(Math.floor(count / 10) * 10).toLocaleString('en-LK')}+`
 
+  if (loading) return <><span role="status" className="sr-only">Loading community total</span><SkeletonBlock as="span" className="h-7 w-14 rounded-lg align-middle sm:h-9" /></>
   return value === null ? <>—</> : <>{displayedCount}</>
 }
 
 export function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [platformStats, setPlatformStats] = useState<{ registeredStudents: number; approvedBoardings: number; studentsHoused: number } | null>(null)
+  const [statsLoading, setStatsLoading] = useState(true)
   const [statsError, setStatsError] = useState('')
 
   useEffect(() => {
@@ -54,6 +56,9 @@ export function LandingPage() {
       })
       .catch((issue: unknown) => {
         if (isMounted) setStatsError(getAppErrorMessage(issue))
+      })
+      .finally(() => {
+        if (isMounted) setStatsLoading(false)
       })
     return () => { isMounted = false }
   }, [])
@@ -96,9 +101,9 @@ export function LandingPage() {
                 <a href="#how-it-works" className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#ddd2c6] bg-white px-6 text-sm font-semibold text-[#393431] transition hover:border-[#c85d3b]/50 hover:bg-[#fff8f1]">How it works</a>
               </div>
               <div className="hero-copy-in hero-copy-delay-3 mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-[#e8dfd3] pt-5 sm:gap-5">
-                <div><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.registeredStudents ?? null} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Registered students</p></div>
-                <div className="border-l border-[#e8dfd3] pl-3 sm:pl-5"><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.approvedBoardings ?? null} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Approved boardings</p></div>
-                <div className="border-l border-[#e8dfd3] pl-3 sm:pl-5"><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.studentsHoused ?? null} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Students housed</p></div>
+                <div><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.registeredStudents ?? null} loading={statsLoading} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Registered students</p></div>
+                <div className="border-l border-[#e8dfd3] pl-3 sm:pl-5"><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.approvedBoardings ?? null} loading={statsLoading} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Approved boardings</p></div>
+                <div className="border-l border-[#e8dfd3] pl-3 sm:pl-5"><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.studentsHoused ?? null} loading={statsLoading} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Students housed</p></div>
               </div>
               {statsError && <p role="alert" className="mt-3 max-w-md text-xs leading-5 text-[#a95636]">Live community totals could not be loaded: {statsError}</p>}
               <div className="hero-copy-in hero-copy-delay-3 mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#6c6259]"><span className="inline-flex items-center gap-2"><ShieldCheck size={15} className="text-[#b96343]" /> Owner accounts reviewed</span><span className="inline-flex items-center gap-2"><MapPin size={15} className="text-[#b96343]" /> Search near your campus</span></div>
@@ -286,7 +291,7 @@ export function LoginPage({ admin = false, owner = false }: { admin?: boolean; o
   const [emailError, setEmailError] = useState('')
   const [passwordError, setPasswordError] = useState('')
   const [logoutError, setLogoutError] = useState('')
-  if (loading && authUser) return <Spinner />
+  if (loading && authUser) return <WorkspaceShellSkeleton />
   if (authUser && profileError) {
     return (
       <AuthCard title="We couldn’t verify your account" description="Your sign-in is active, but the account profile could not be loaded.">
@@ -296,7 +301,7 @@ export function LoginPage({ admin = false, owner = false }: { admin?: boolean; o
       </AuthCard>
     )
   }
-  if (authUser && !profile) return <Spinner label="Loading your account" />
+  if (authUser && !profile) return <WorkspaceShellSkeleton />
   if (authUser && profile) {
     return <Navigate to={profile.role === 'admin' ? '/admin' : profile.role === 'owner' ? (profile.accountStatus === 'suspended' || profile.approvalStatus === 'rejected' ? '/owner/settings' : '/owner') : profile.accountStatus === 'suspended' ? '/account-suspended' : '/student'} replace />
   }

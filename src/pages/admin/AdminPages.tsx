@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Building2, Check, Clock3, ShieldAlert, Sparkles, Users, X } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ScrollReveal } from '../../components/animations/ScrollReveal'
 import { OwnerTable } from '../../components/admin/OwnerTable'
-import { Alert, Field, PageTitle, Spinner, StatusPill } from '../../components/common/UI'
+import { Alert, ContentFadeIn, Field, LoadingRegion, PageTitle, PageTitleSkeleton, SkeletonBlock, SkeletonProfile, SkeletonStat, SkeletonTable, SkeletonWidget, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   getPendingBookingCommissionProofSummaries,
@@ -24,7 +24,15 @@ function getDate(value: UserProfile['createdAt']): string {
   return new Date(value).toLocaleDateString('en-LK', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
-function ActivityList({ users }: { users: UserProfile[] }) {
+function ActivityList({ users, loading, error }: { users: UserProfile[]; loading: boolean; error: boolean }) {
+  if (loading) {
+    return (
+      <LoadingRegion label="Loading recent registration activity" className="divide-y divide-slate-100">
+        {[1, 2, 3].map((item) => <SkeletonProfile key={item} className="py-3.5" />)}
+      </LoadingRegion>
+    )
+  }
+  if (error) return <p className="py-8 text-center text-sm text-slate-500">Registration activity could not be loaded.</p>
   if (!users.length) return <p className="py-8 text-center text-sm text-slate-500">No registrations yet.</p>
   return (
     <ul className="divide-y divide-slate-100">
@@ -67,10 +75,18 @@ function RequestQueuePanel({
           <h2 className="font-serif text-xl text-[#202321]">{title}</h2>
           <p className="mt-1 text-xs text-slate-500">{description}</p>
         </div>
-        <Link to={to} className="text-sm font-semibold text-[#a95636]">Review all ({loading ? '…' : count ?? '—'}) →</Link>
+        <Link to={to} className="text-sm font-semibold text-[#a95636]">Review all ({loading ? <SkeletonBlock className="inline-block h-3 w-6 rounded-full align-middle" /> : count ?? '—'}) →</Link>
       </div>
       {loading ? (
-        <p className="py-6 text-sm text-slate-500">{loadingLabel}…</p>
+        <LoadingRegion label={loadingLabel} className="divide-y divide-slate-100">
+          {[1, 2, 3].map((item) => (
+            <div key={item} aria-hidden="true" className="flex items-center gap-3 py-4">
+              <SkeletonBlock className="size-9 shrink-0 rounded-full" />
+              <div className="min-w-0 flex-1 space-y-2"><SkeletonBlock className="h-3.5 w-2/3 rounded-full" /><SkeletonBlock className="h-3 w-1/2 rounded-full" /></div>
+              <SkeletonBlock className="h-5 w-16 rounded-full" />
+            </div>
+          ))}
+        </LoadingRegion>
       ) : count === null ? (
         <p className="py-6 text-center text-sm text-slate-500">Could not load requests. See the alert above or open the review page.</p>
       ) : count === 0 ? (
@@ -87,6 +103,7 @@ export function AdminDashboard() {
   const [users, setUsers] = useState<UserProfile[]>([])
   const [pendingProperties, setPendingProperties] = useState<PropertyDocument[]>([])
   const [propertyRequestsLoading, setPropertyRequestsLoading] = useState(true)
+  const [propertyRequestsError, setPropertyRequestsError] = useState(false)
   const [pendingOwnerApprovals, setPendingOwnerApprovals] = useState<UserProfile[] | null>(null)
   const [ownerApprovalsLoading, setOwnerApprovalsLoading] = useState(true)
   const [creditRedemptionSummary, setCreditRedemptionSummary] = useState<PendingCreditRedemptionSummaryResult | null>(null)
@@ -95,24 +112,30 @@ export function AdminDashboard() {
   const [bookingPaymentsLoading, setBookingPaymentsLoading] = useState(true)
   const [propertyPromotionCount, setPropertyPromotionCount] = useState(0)
   const [propertyPromotionLoading, setPropertyPromotionLoading] = useState(true)
+  const [propertyPromotionError, setPropertyPromotionError] = useState(false)
   const [legacyPromotionCount, setLegacyPromotionCount] = useState(0)
   const [legacyPromotionLoading, setLegacyPromotionLoading] = useState(true)
+  const [legacyPromotionError, setLegacyPromotionError] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [usersError, setUsersError] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    getAllUsers().then(setUsers).catch((issue: unknown) => setError(getAppErrorMessage(issue))).finally(() => setLoading(false))
+    getAllUsers().then(setUsers).catch((issue: unknown) => {
+      setUsersError(true)
+      setError(getAppErrorMessage(issue))
+    }).finally(() => setLoading(false))
     getPendingFeaturedProperties()
       .then((requests) => setPropertyPromotionCount(requests.length))
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .catch((issue: unknown) => { setPropertyPromotionError(true); setError(getAppErrorMessage(issue)) })
       .finally(() => setPropertyPromotionLoading(false))
     getPendingLegacyFeaturedListings()
       .then((requests) => setLegacyPromotionCount(requests.length))
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .catch((issue: unknown) => { setLegacyPromotionError(true); setError(getAppErrorMessage(issue)) })
       .finally(() => setLegacyPromotionLoading(false))
     getPendingProperties()
       .then(setPendingProperties)
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .catch((issue: unknown) => { setPropertyRequestsError(true); setError(getAppErrorMessage(issue)) })
       .finally(() => setPropertyRequestsLoading(false))
     getPendingOwners()
       .then(setPendingOwnerApprovals)
@@ -144,17 +167,16 @@ export function AdminDashboard() {
     }, setError)
   }, [profile?.role, profile?.uid])
 
-  if (loading) return <Spinner label="Loading administrator overview" />
   const students = users.filter((user) => user.role === 'student').length
   const owners = users.filter((user) => user.role === 'owner')
   const pending = owners.filter((user) => user.approvalStatus === 'pending').length
   const approved = owners.filter((user) => user.approvalStatus === 'approved').length
   const rejected = owners.filter((user) => user.approvalStatus === 'rejected').length
   const stats = [
-    { label: 'Students', value: students, icon: Users, tone: 'bg-[#fff0e6] text-[#a95636]', detail: 'Registered accounts', to: '/admin/users' },
-    { label: 'Owner accounts', value: owners.length, icon: Users, tone: 'bg-[#f5ede4] text-[#514a44]', detail: `${approved} approved · ${pending} pending · ${rejected} rejected`, to: '/admin/users' },
-    { label: 'Property requests', value: propertyRequestsLoading ? '…' : pendingProperties.length, icon: Building2, tone: 'bg-amber-50 text-amber-700', detail: 'Awaiting review', to: '/admin/properties' },
-    { label: 'Promotions to review', value: propertyPromotionLoading || legacyPromotionLoading ? '…' : propertyPromotionCount + legacyPromotionCount, icon: Sparkles, tone: 'bg-[#fff0e9] text-[#c85c35]', detail: 'Payment proofs', to: '/admin/featured-listings' },
+    { label: 'Students', value: usersError ? '—' : students, icon: Users, tone: 'bg-[#fff0e6] text-[#a95636]', detail: usersError ? 'Could not load accounts' : 'Registered accounts', to: '/admin/users', loading, failed: usersError },
+    { label: 'Owner accounts', value: usersError ? '—' : owners.length, icon: Users, tone: 'bg-[#f5ede4] text-[#514a44]', detail: usersError ? 'Could not load accounts' : `${approved} approved · ${pending} pending · ${rejected} rejected`, to: '/admin/users', loading, failed: usersError },
+    { label: 'Property requests', value: propertyRequestsError ? '—' : pendingProperties.length, icon: Building2, tone: 'bg-amber-50 text-amber-700', detail: propertyRequestsError ? 'Could not load requests' : 'Awaiting review', to: '/admin/properties', loading: propertyRequestsLoading },
+    { label: 'Promotions to review', value: propertyPromotionError || legacyPromotionError ? '—' : propertyPromotionCount + legacyPromotionCount, icon: Sparkles, tone: 'bg-[#fff0e9] text-[#c85c35]', detail: propertyPromotionError || legacyPromotionError ? 'Could not load requests' : 'Payment proofs', to: '/admin/featured-listings', loading: propertyPromotionLoading || legacyPromotionLoading },
   ]
 
   return (
@@ -177,8 +199,10 @@ export function AdminDashboard() {
       </ScrollReveal>
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       <ScrollReveal className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {stats.map(({ label, value, icon: Icon, tone, detail, to }, index) => (
-          <Link key={label} to={to} className={`reveal-text reveal-text-delay-${index + 1} rounded-[22px] border border-[#eee4d8] bg-white p-4 transition duration-300 hover:-translate-y-1 hover:border-[#d36a45]/40 hover:shadow-[0_14px_40px_rgba(62,48,37,0.08)] focus:outline-none focus:ring-2 focus:ring-[#d36a45]`}>
+        {stats.map(({ label, value, icon: Icon, tone, detail, to, loading: statLoading }, index) => statLoading ? (
+          <SkeletonStat key={label} className={`reveal-text reveal-text-delay-${index + 1}`} />
+        ) : (
+          <Link key={label} to={to} className={`content-fade-in reveal-text reveal-text-delay-${index + 1} rounded-[22px] border border-[#eee4d8] bg-white p-4 transition duration-300 hover:-translate-y-1 hover:border-[#d36a45]/40 hover:shadow-[0_14px_40px_rgba(62,48,37,0.08)] focus:outline-none focus:ring-2 focus:ring-[#d36a45]`}>
             <div className="flex items-center justify-between gap-2"><div className="grid size-9 place-items-center rounded-xl bg-[#faf4ed]"><Icon size={18} className="text-[#a95636]" /></div><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${tone}`}>{detail}</span></div>
             <p className="mt-3 font-serif text-3xl tracking-tight text-[#202321]">{value}</p><p className="mt-0.5 text-sm font-medium text-[#777a75]">{label}</p>
           </Link>
@@ -189,7 +213,7 @@ export function AdminDashboard() {
         title="Pending property requests"
         description="Property listings waiting for administrator review"
         to="/admin/properties"
-        count={pendingProperties.length}
+        count={propertyRequestsError ? null : pendingProperties.length}
         loading={propertyRequestsLoading}
         loadingLabel="Loading property requests"
         emptyLabel="There are no property submissions waiting for review."
@@ -263,7 +287,7 @@ export function AdminDashboard() {
       </RequestQueuePanel>
       <ScrollReveal className="rounded-[24px] border border-[#e7e5df] bg-white px-5 shadow-[0_8px_30px_rgba(27,39,35,0.04)] sm:px-7 xl:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eee8df] py-5"><div><h2 className="font-serif text-xl text-[#242323]">Recent registration activity</h2><p className="mt-1 text-xs text-slate-500">Latest registered students and boarding owners</p></div><Link to="/admin/users" className="text-sm font-semibold text-[#a95636]">View all users →</Link></div>
-        <ActivityList users={users} />
+        <ActivityList users={users} loading={loading} error={usersError} />
       </ScrollReveal>
       </div>
     </>
@@ -271,32 +295,92 @@ export function AdminDashboard() {
 }
 
 export function OwnerRequestsPage() {
-  const [owners, setOwners] = useState<UserProfile[]>([])
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedStatus = searchParams.get('status')
+  const status: 'pending' | 'approved' | 'rejected' =
+    requestedStatus === 'approved' || requestedStatus === 'rejected' ? requestedStatus : 'pending'
+  const [owners, setOwners] = useState<UserProfile[] | null>(null)
+  const [loadedStatus, setLoadedStatus] = useState<typeof status | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const isLoading = loading || loadedStatus !== status
 
-  async function load() {
-    setError('')
-    try {
-      setOwners(await getPendingOwners())
-    } catch (issue) {
-      setError(getAppErrorMessage(issue))
-    } finally {
-      setLoading(false)
-    }
-  }
-  useEffect(() => { void load() }, [])
+  useEffect(() => {
+    let isCurrent = true
+    const request = status === 'pending' ? getPendingOwners() : getOwners(status)
+    void request
+      .then((result) => {
+        if (isCurrent) {
+          setOwners(result)
+          setLoadedStatus(status)
+          setError('')
+        }
+      })
+      .catch((issue: unknown) => {
+        if (isCurrent) {
+          setOwners(null)
+          setLoadedStatus(status)
+          setError(getAppErrorMessage(issue))
+        }
+      })
+      .finally(() => {
+        if (isCurrent) setLoading(false)
+      })
+    return () => { isCurrent = false }
+  }, [status])
 
   async function decide(uid: string, decision: 'approve' | 'reject', reason?: string) {
     await reviewOwner(uid, decision, reason)
-    setOwners((current) => current.filter((owner) => owner.uid !== uid))
+    setOwners((current) => current?.filter((owner) => owner.uid !== uid) ?? null)
   }
 
   return (
     <>
-      <PageTitle eyebrow="Administrator workspace" title="Owner approval requests" description="Review owner registration details before enabling dashboard access." action={<StatusPill tone="amber">{owners.length} pending</StatusPill>} />
-      {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-      {loading ? <Spinner label="Loading owner requests" /> : <OwnerTable users={owners} empty="There are no owner requests waiting for review." formatDate={getDate} onReview={decide} />}
+      <PageTitle
+        eyebrow="Administrator workspace"
+        title="Owner management"
+        description="Review pending registrations and browse approved or rejected owner accounts."
+        action={isLoading
+          ? <SkeletonBlock className="h-7 w-28 rounded-full" />
+          : <StatusPill tone={status === 'approved' ? 'green' : status === 'rejected' ? 'red' : 'amber'}>{owners?.length ?? '—'} {status === 'pending' ? 'pending' : status}</StatusPill>}
+      />
+      <div className="mb-5 inline-flex flex-wrap gap-1 rounded-2xl border border-[#eee8df] bg-white p-2" role="group" aria-label="Filter owner accounts by status">
+        {([
+          { value: 'pending', label: 'Approval requests' },
+          { value: 'approved', label: 'Approved owners' },
+          { value: 'rejected', label: 'Rejected owners' },
+        ] as const).map((tab) => (
+          <button
+            key={tab.value}
+            type="button"
+            aria-pressed={status === tab.value}
+            onClick={() => {
+              const nextSearchParams = new URLSearchParams(searchParams)
+              if (tab.value === 'pending') nextSearchParams.delete('status')
+              else nextSearchParams.set('status', tab.value)
+              setSearchParams(nextSearchParams)
+            }}
+            className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${status === tab.value ? 'bg-[#242323] text-white' : 'text-[#625d57] hover:bg-[#faf6f0] hover:text-[#292522]'}`}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      {error && loadedStatus === status && <div className="mb-4"><Alert>{error}</Alert></div>}
+      <div>
+        {isLoading ? (
+          <LoadingRegion label={`Loading ${status} owner accounts`}><SkeletonTable rows={5} /></LoadingRegion>
+        ) : owners && (
+          <ContentFadeIn>
+            <OwnerTable
+              users={owners}
+              empty={status === 'pending' ? 'There are no owner requests waiting for review.' : `No ${status} owner accounts found.`}
+              formatDate={getDate}
+              onReview={status === 'pending' ? decide : undefined}
+            />
+          </ContentFadeIn>
+        )}
+      </div>
     </>
   )
 }
@@ -379,26 +463,9 @@ export function PropertyRequestsPage() {
 
   return (
     <>
-      <PageTitle eyebrow="Administrator workspace" title="Property approval requests" description="Review boarding property submissions before they are made available to students." action={<StatusPill tone="amber">{properties.length} pending</StatusPill>} />
+      <PageTitle eyebrow="Administrator workspace" title="Property approval requests" description="Review boarding property submissions before they are made available to students." action={loading ? <SkeletonBlock className="h-7 w-24 rounded-full" /> : <StatusPill tone="amber">{properties.length} pending</StatusPill>} />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-      {loading ? <Spinner label="Loading property requests" /> : <PropertyRequestsTable properties={properties} onReview={decide} />}
-    </>
-  )
-}
-
-export function OwnersListPage({ status }: { status: 'approved' | 'rejected' }) {
-  const [owners, setOwners] = useState<UserProfile[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  useEffect(() => {
-    getOwners(status).then(setOwners).catch((issue: unknown) => setError(getAppErrorMessage(issue))).finally(() => setLoading(false))
-  }, [status])
-
-  return (
-    <>
-      <PageTitle eyebrow="Administrator workspace" title={`${status === 'approved' ? 'Approved' : 'Rejected'} owners`} description={`Review boarding owner accounts with ${status} registration requests.`} />
-      {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-      {loading ? <Spinner label="Loading owner accounts" /> : <OwnerTable users={owners} empty={`No ${status} owner accounts found.`} formatDate={getDate} />}
+      {loading ? <LoadingRegion label="Loading property requests"><SkeletonTable rows={5} /></LoadingRegion> : error ? null : <ContentFadeIn><PropertyRequestsTable properties={properties} onReview={decide} /></ContentFadeIn>}
     </>
   )
 }
@@ -414,8 +481,8 @@ export function RegisteredUsersPage() {
     <>
       <PageTitle eyebrow="Administrator workspace" title="Registered users" description="Students and boarding owners currently registered on the platform." />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
-      {loading ? <Spinner label="Loading registered users" /> : (
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      {loading ? <LoadingRegion label="Loading registered users"><SkeletonTable rows={6} /></LoadingRegion> : error ? null : (
+        <ContentFadeIn className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full min-w-[650px] text-left text-sm">
             <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500"><tr><th className="px-5 py-3">User</th><th className="px-5 py-3">Contact</th><th className="px-5 py-3">Role</th><th className="px-5 py-3">Status</th><th className="px-5 py-3">Registered</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
@@ -429,7 +496,7 @@ export function RegisteredUsersPage() {
             </tbody>
           </table>
           {!users.length && <p className="py-10 text-center text-sm text-slate-500">No registered users.</p>}
-        </div>
+        </ContentFadeIn>
       )}
     </>
   )
@@ -493,7 +560,17 @@ export function OwnerDetailsPage() {
     }
   }
 
-  if (loading) return <Spinner label="Loading owner details" />
+  if (loading) {
+    return (
+      <LoadingRegion label="Loading owner details">
+        <PageTitleSkeleton />
+        <div className="grid max-w-4xl gap-5 lg:grid-cols-[1fr_0.8fr]">
+          <SkeletonWidget rows={4} />
+          <SkeletonWidget rows={3} />
+        </div>
+      </LoadingRegion>
+    )
+  }
   if (!owner) return <><PageTitle eyebrow="Administrator workspace" title="Owner not found" /><Alert>{error || 'No owner account exists with that ID.'}</Alert><Link className="mt-4 inline-block text-sm font-semibold text-[#a95636]" to="/admin/users">Back to registered users</Link></>
 
   return (
@@ -501,7 +578,7 @@ export function OwnerDetailsPage() {
       <PageTitle eyebrow="Administrator workspace" title="Owner account details" description="Review the submitted profile information and manage account access." action={<StatusPill tone={owner.accountStatus === 'suspended' ? 'red' : owner.approvalStatus === 'approved' ? 'green' : owner.approvalStatus === 'rejected' ? 'red' : 'amber'}>{owner.accountStatus === 'suspended' ? 'Suspended' : owner.approvalStatus}</StatusPill>} />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       {message && <div className="mb-4"><Alert type="success">{message}</Alert></div>}
-      <div className="grid max-w-4xl gap-5 lg:grid-cols-[1fr_0.8fr]">
+      <div className="content-fade-in grid max-w-4xl gap-5 lg:grid-cols-[1fr_0.8fr]">
         <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
           <h2 className="font-bold text-slate-900">Submitted information</h2>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">

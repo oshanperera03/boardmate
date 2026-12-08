@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { Alert, ContentFadeIn, LoadingRegion, PageTitle, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonWidget, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
 import {
   getStudentBookingCredits,
@@ -42,7 +42,10 @@ export function StudentCreditsPage() {
   const [balance, setBalance] = useState(0)
   const [entries, setEntries] = useState<BookingCreditLedgerItem[]>([])
   const [redemptionRequests, setRedemptionRequests] = useState<StudentCreditRedemptionRequest[]>([])
-  const [loading, setLoading] = useState(true)
+  const [creditsLoading, setCreditsLoading] = useState(true)
+  const [redemptionsLoading, setRedemptionsLoading] = useState(true)
+  const [creditsError, setCreditsError] = useState('')
+  const [redemptionsError, setRedemptionsError] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
@@ -55,20 +58,18 @@ export function StudentCreditsPage() {
 
   const loadCredits = useCallback(async () => {
     if (!profile?.uid) return
-    try {
-      const [creditResult, requests] = await Promise.all([
-        getStudentBookingCredits(profile.uid),
-        getStudentCreditRedemptionRequests(profile.uid),
-      ])
-      setBalance(creditResult.balance)
-      setEntries(creditResult.entries)
-      setRedemptionRequests(requests)
-      setError('')
-    } catch (issue) {
-      setError(getAppErrorMessage(issue))
-    } finally {
-      setLoading(false)
-    }
+    const creditsRequest = getStudentBookingCredits(profile.uid)
+      .then((result) => {
+        setBalance(result.balance)
+        setEntries(result.entries)
+      })
+      .catch((issue: unknown) => setCreditsError(getAppErrorMessage(issue)))
+      .finally(() => setCreditsLoading(false))
+    const redemptionsRequest = getStudentCreditRedemptionRequests(profile.uid)
+      .then(setRedemptionRequests)
+      .catch((issue: unknown) => setRedemptionsError(getAppErrorMessage(issue)))
+      .finally(() => setRedemptionsLoading(false))
+    await Promise.all([creditsRequest, redemptionsRequest])
   }, [profile])
 
   useEffect(() => {
@@ -107,8 +108,16 @@ export function StudentCreditsPage() {
       />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       {successMessage && <div className="mb-5"><Alert type="success">{successMessage}</Alert></div>}
-      {loading ? <Spinner label="Loading booking credits" /> : (
-        <>
+      {creditsLoading ? (
+        <LoadingRegion label="Loading available credit" className="rounded-2xl border border-[#eee4d8] bg-[#fff8f1] p-6 sm:p-8">
+            <SkeletonBlock className="h-4 w-32 rounded-full" />
+            <SkeletonBlock className="mt-3 h-9 w-48 rounded-lg" />
+            <SkeletonBlock className="mt-4 h-3 w-full max-w-2xl rounded-full" />
+            <SkeletonBlock className="mt-2 h-3 w-3/4 max-w-xl rounded-full" />
+            <SkeletonBlock className="mt-5 h-10 w-44 rounded-full" />
+        </LoadingRegion>
+      ) : creditsError ? <Alert>{creditsError}</Alert> : (
+        <ContentFadeIn>
           <section className="rounded-2xl border border-[#eee4d8] bg-[#fff8f1] p-6 sm:p-8">
             <p className="text-sm font-semibold text-[#945131]">Available credit</p>
             <p className="mt-2 text-3xl font-bold text-slate-900">{formatCreditAmount(balance)}</p>
@@ -120,7 +129,9 @@ export function StudentCreditsPage() {
                 <Alert type="info">You have a bank redemption request awaiting review. Its amount is reserved and cannot be used for a booking while the request is pending.</Alert>
               </div>
             )}
-            {balance > 0 && !hasPendingRedemption && (
+            {redemptionsLoading ? (
+              <LoadingRegion label="Checking pending redemptions" className="mt-5"><SkeletonBlock className="h-10 w-44 rounded-full" /></LoadingRegion>
+            ) : !redemptionsError && balance > 0 && !hasPendingRedemption && (
               <button
                 type="button"
                 onClick={() => { setError(''); setSuccessMessage(''); setRedemptionStep('question') }}
@@ -130,8 +141,10 @@ export function StudentCreditsPage() {
               </button>
             )}
           </section>
+        </ContentFadeIn>
+      )}
 
-          {redemptionStep === 'question' && (
+      {!creditsLoading && !creditsError && redemptionStep === 'question' && (
             <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-lg font-bold text-slate-900">Have you found your boarding?</h2>
               <p className="mt-2 text-sm leading-6 text-slate-600">If you have, you can continue to request a payout of your full available credit. If not, your credit can help cover the initial payment for another booking.</p>
@@ -141,9 +154,9 @@ export function StudentCreditsPage() {
                 <button type="button" onClick={() => setRedemptionStep(null)} className={secondaryButtonClass}>Cancel</button>
               </div>
             </section>
-          )}
+      )}
 
-          {redemptionStep === 'another' && (
+      {!creditsLoading && !creditsError && redemptionStep === 'another' && (
             <section className="mt-6 rounded-2xl border border-[#ead1bf] bg-[#fff8f1] p-6">
               <h2 className="text-lg font-bold text-slate-900">You can use this credit for another booking</h2>
               <p className="mt-2 text-sm leading-6 text-slate-700">Find another boarding and your available credit will be applied to its initial payment. You can also continue with a bank redemption request instead.</p>
@@ -153,9 +166,9 @@ export function StudentCreditsPage() {
                 <button type="button" onClick={() => setRedemptionStep(null)} className={secondaryButtonClass}>Cancel</button>
               </div>
             </section>
-          )}
+      )}
 
-          {redemptionStep === 'details' && (
+      {!creditsLoading && !creditsError && redemptionStep === 'details' && (
             <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6">
               <h2 className="text-lg font-bold text-slate-900">Bank details for payout</h2>
               <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -186,9 +199,16 @@ export function StudentCreditsPage() {
                 </div>
               </form>
             </section>
-          )}
+      )}
 
-          {redemptionRequests.length > 0 && (
+      {redemptionsLoading ? (
+        <section className="mt-7">
+          <h2 className="mb-4 text-lg font-bold text-slate-900">Redemption requests</h2>
+          <LoadingRegion label="Loading redemption requests"><SkeletonWidget rows={2} /></LoadingRegion>
+        </section>
+      ) : redemptionsError ? (
+        <div className="mt-7"><Alert>{redemptionsError}</Alert></div>
+      ) : redemptionRequests.length > 0 && (
             <section className="mt-7">
               <h2 className="mb-4 text-lg font-bold text-slate-900">Redemption requests</h2>
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
@@ -209,11 +229,15 @@ export function StudentCreditsPage() {
                 })}
               </div>
             </section>
-          )}
+      )}
 
           <section className="mt-7">
             <h2 className="mb-4 text-lg font-bold text-slate-900">Credit history</h2>
-            {entries.length === 0 ? (
+            {creditsLoading ? (
+              <LoadingRegion label="Loading credit history"><SkeletonWidget rows={4} /></LoadingRegion>
+            ) : creditsError ? (
+              <Alert>{creditsError}</Alert>
+            ) : entries.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center">
                 <p className="font-semibold text-slate-800">No booking credits yet</p>
                 <p className="mt-1 text-sm text-slate-500">Eligible credit from a boarding change will appear here.</p>
@@ -236,8 +260,6 @@ export function StudentCreditsPage() {
               </div>
             )}
           </section>
-        </>
-      )}
     </>
   )
 }

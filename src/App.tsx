@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { ProtectedRoute, AuthenticatedRedirect } from './components/auth/ProtectedRoute'
 import { AppLayout } from './components/layouts/AppLayout'
-import { Spinner } from './components/common/UI'
+import { PublicPageSkeleton } from './components/common/UI'
 
 const LandingPage = lazy(() => import('./pages/public/PublicPages').then((module) => ({ default: module.LandingPage })))
 const RegistrationPage = lazy(() => import('./pages/public/PublicPages').then((module) => ({ default: module.RegistrationPage })))
@@ -17,7 +17,6 @@ const BookingCommissionApprovalsPage = lazy(() => import('./pages/admin/BookingC
 const CreditRedemptionsPage = lazy(() => import('./pages/admin/CreditRedemptionsPage').then((module) => ({ default: module.CreditRedemptionsPage })))
 const OwnerDetailsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnerDetailsPage })))
 const RegisteredUsersPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.RegisteredUsersPage })))
-const OwnersListPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnersListPage })))
 
 const StudentDashboard = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.StudentDashboard })))
 const StudentCreditsPage = lazy(() => import('./pages/student/StudentCreditsPage').then((module) => ({ default: module.StudentCreditsPage })))
@@ -50,7 +49,7 @@ function NotFound() {
 
 export default function App() {
   return (
-    <Suspense fallback={<Spinner label="Loading page" />}>
+    <Suspense fallback={<PublicPageSkeleton />}>
       <Routes>
       <Route element={<AuthenticatedRedirect />}>
         <Route path="/" element={<LandingPage />} />
@@ -113,8 +112,8 @@ export default function App() {
           <Route path="/admin/credit-redemptions" element={<CreditRedemptionsPage />} />
           <Route path="/admin/owners/:uid" element={<OwnerDetailsPage />} />
           <Route path="/admin/users" element={<RegisteredUsersPage />} />
-          <Route path="/admin/approved" element={<OwnersListPage status="approved" />} />
-          <Route path="/admin/rejected" element={<OwnersListPage status="rejected" />} />
+          <Route path="/admin/approved" element={<Navigate to="/admin/requests?status=approved" replace />} />
+          <Route path="/admin/rejected" element={<Navigate to="/admin/requests?status=rejected" replace />} />
         </Route>
       </Route>
 

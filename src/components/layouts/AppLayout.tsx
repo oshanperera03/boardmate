@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import {
   Building2,
   Bell,
-  CheckCircle2,
   CircleUserRound,
   ClipboardList,
   LayoutDashboard,
@@ -18,7 +17,7 @@ import type { LucideIcon } from 'lucide-react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../../services/auth/authService'
 import { useAuth } from '../../contexts/AuthContext'
-import { Alert, Brand } from '../common/UI'
+import { Alert, Brand, LoadingRegion, SkeletonBlock, WorkspaceContentSkeleton } from '../common/UI'
 import { getAppErrorMessage } from '../../utils/validation'
 import { markAllNotificationsRead, markNotificationRead, subscribeToNotifications } from '../../services/bookings/bookingService'
 import type { NotificationDocument } from '../../types/booking'
@@ -35,6 +34,8 @@ export function AppLayout() {
   const [notificationError, setNotificationError] = useState('')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notifications, setNotifications] = useState<NotificationDocument[]>([])
+  const [notificationsLoadedUid, setNotificationsLoadedUid] = useState<string | null>(null)
+  const notificationsLoading = Boolean(profile?.uid && notificationsLoadedUid !== profile.uid)
   const notificationsRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
   const location = useLocation()
@@ -44,7 +45,14 @@ export function AppLayout() {
 
   useEffect(() => {
     if (!profile?.uid) return
-    return subscribeToNotifications(profile.uid, setNotifications, setNotificationError)
+    return subscribeToNotifications(profile.uid, (items) => {
+      setNotifications(items)
+      setNotificationError('')
+      setNotificationsLoadedUid(profile.uid)
+    }, (error) => {
+      setNotificationError(error)
+      setNotificationsLoadedUid(profile.uid)
+    })
   }, [profile?.uid])
 
   useEffect(() => {
@@ -71,14 +79,12 @@ export function AppLayout() {
   const nav: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = role === 'admin'
     ? [
         { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
-        { to: '/admin/requests', label: 'Approval requests', icon: ClipboardList },
+        { to: '/admin/requests', label: 'Owner management', icon: ClipboardList },
         { to: '/admin/properties', label: 'Property approvals', icon: Building2 },
         { to: '/admin/featured-listings', label: 'Property promotion approvals', icon: Sparkles },
         { to: '/admin/booking-payments', label: 'Booking payment approvals', icon: ClipboardList },
         { to: '/admin/credit-redemptions', label: 'Credit redemptions', icon: Wallet },
         { to: '/admin/users', label: 'Registered users', icon: Users },
-        { to: '/admin/approved', label: 'Approved owners', icon: CheckCircle2 },
-        { to: '/admin/rejected', label: 'Rejected owners', icon: Building2 },
       ]
     : role === 'owner'
       ? profile?.accountStatus === 'active' && (profile.approvalStatus === 'approved' || profile.approvalStatus === 'pending')
@@ -188,7 +194,11 @@ export function AppLayout() {
                   </div>
                   {notificationError && <div className="p-3"><Alert>{notificationError}</Alert></div>}
                   <div className="max-h-80 overflow-y-auto">
-                    {notifications.length === 0 ? <p className="p-4 text-sm text-slate-500">No notifications yet.</p> : notifications.slice(0, 10).map((notification) => (
+                    {notificationsLoading ? (
+                      <LoadingRegion label="Loading notifications" className="space-y-4 p-4">
+                        {[1, 2, 3].map((item) => <div key={item} aria-hidden="true" className="space-y-2 border-b border-[#eee8df] pb-4"><SkeletonBlock className="h-3 w-2/3 rounded-full" /><SkeletonBlock className="h-3 w-full rounded-full" /><SkeletonBlock className="h-3 w-4/5 rounded-full" /></div>)}
+                      </LoadingRegion>
+                    ) : notifications.length === 0 ? <p className="p-4 text-sm text-slate-500">No notifications yet.</p> : notifications.slice(0, 10).map((notification) => (
                       <button
                         key={notification.id}
                         type="button"
@@ -215,7 +225,11 @@ export function AppLayout() {
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1600px] px-5 py-7 sm:px-8 lg:px-12">
-          <div key={location.pathname} className="workspace-page-enter min-w-0"><Outlet /></div>
+          <div key={location.pathname} className="workspace-page-enter min-w-0">
+            <Suspense fallback={<WorkspaceContentSkeleton label="Loading workspace page" />}>
+              <Outlet />
+            </Suspense>
+          </div>
         </main>
       </div>
     </div>
