@@ -155,8 +155,8 @@ export function FeaturedListingPage() {
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       {message && <div className="mb-5"><Alert type="success">{message}</Alert></div>}
 
-      <section className="mb-6 rounded-2xl border border-blue-100 bg-white p-6 sm:p-8">
-        <div className="flex items-center gap-2 text-[#183b63]"><Sparkles size={20} /><h2 className="text-lg font-bold">How property promotion works</h2></div>
+      <section className="mb-6 rounded-2xl border border-[#eee4d8] bg-white p-6 sm:p-8">
+        <div className="flex items-center gap-2 text-[#a95636]"><Sparkles size={20} /><h2 className="text-lg font-bold">How property promotion works</h2></div>
         <ol className="mt-4 grid gap-2 text-sm leading-6 text-slate-600 sm:grid-cols-2">
           <li>1. Choose an eligible property and select Promote property.</li>
           <li>2. Transfer LKR 200 using the bank details shown for that property.</li>
@@ -188,11 +188,11 @@ export function FeaturedListingPage() {
               <article key={propertyId} className="rounded-xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-blue-700">{property.location.city} · {eligibleRoomCounts.get(propertyId)} available room{eligibleRoomCounts.get(propertyId) === 1 ? '' : 's'}</p>
+                    <p className="text-xs font-semibold text-[#a95636]">{property.location.city} · {eligibleRoomCounts.get(propertyId)} available room{eligibleRoomCounts.get(propertyId) === 1 ? '' : 's'}</p>
                     <h3 className="mt-1 font-bold text-slate-900">{property.propertyName}</h3>
                     <p className="mt-1 text-sm text-slate-500">{property.location.address}</p>
                     {active && <p className="mt-1 text-xs text-emerald-700">Property promotion active until {formatListingDate(promotion?.expiresAt ?? null)}.</p>}
-                    {scheduled && promotion && <p className="mt-1 text-xs text-blue-700">Property promotion scheduled to start {formatListingDate(promotion.startsAt)}.</p>}
+                    {scheduled && promotion && <p className="mt-1 text-xs text-[#a95636]">Property promotion scheduled to start {formatListingDate(promotion.startsAt)}.</p>}
                     {pending && <p className="mt-1 text-xs text-amber-700">Payment proof submitted; waiting for administrator approval.</p>}
                     {promotion?.status === 'rejected' && promotion.rejectionReason && <p className="mt-1 text-xs text-rose-700">{promotion.rejectionReason}</p>}
                   </div>
@@ -246,9 +246,9 @@ export function FeaturedListingPage() {
                           setError('')
                         }}
                         required
-                        className="mt-3 h-11 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700 focus:border-blue-500 focus:outline-none focus:ring-4 focus:ring-blue-100"
+                        className="mt-3 h-11 w-full rounded-lg border border-[#e8e1d8] bg-white px-3 text-sm text-slate-700 focus:border-[#d36a45] focus:outline-none focus:ring-4 focus:ring-[#d36a45]/15"
                       />
-                      {selectedDateRange && <p className="mt-2 text-sm font-semibold text-[#183b63]" role="status">{selectedDateRange}</p>}
+                      {selectedDateRange && <p className="mt-2 text-sm font-semibold text-[#a95636]" role="status">{selectedDateRange}</p>}
                       <label htmlFor={`payment-proof-${propertyId}`} className="mt-4 block text-sm font-bold text-slate-900">Upload transfer screenshot</label>
                       <p className="mt-1 text-sm leading-6 text-slate-500">Upload a clear image of your payment confirmation. JPEG, PNG or WebP, up to 5 MB.</p>
                       <input
@@ -259,7 +259,7 @@ export function FeaturedListingPage() {
                           setSelectedProofFile(event.currentTarget.files?.[0] ?? null)
                           setError('')
                         }}
-                        className="mt-3 block w-full rounded-lg border border-slate-200 bg-white p-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#183b63]"
+                        className="mt-3 block w-full rounded-lg border border-[#e8e1d8] bg-white p-2 text-sm text-slate-700 file:mr-3 file:rounded-md file:border-0 file:bg-[#fff0e6] file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#a95636]"
                       />
                       {selectedProofFile && <p className="mt-2 text-xs text-slate-500">Selected: {selectedProofFile.name}</p>}
                       <button

@@ -135,7 +135,7 @@ export function FeaturedListingApprovalsPage() {
             <article key={promotion.propertyId} className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-blue-700">{propertyCity || 'Property promotion'}</p>
+                  <p className="text-xs font-semibold text-[#a95636]">{propertyCity || 'Property promotion'}</p>
                   <h2 className="mt-1 text-lg font-bold text-slate-900">{propertyName}</h2>
                   <p className="mt-1 text-sm text-slate-500">{ownerName}{ownerEmail ? ` · ${ownerEmail}` : ''}</p>
                 </div>
@@ -150,7 +150,7 @@ export function FeaturedListingApprovalsPage() {
               {paymentProofUrl ? (
                 <a href={paymentProofUrl} target="_blank" rel="noreferrer" className="mt-4 inline-block">
                   <img src={paymentProofUrl} alt={`Payment proof for ${propertyName}`} className="max-h-80 rounded-lg border border-slate-200 object-contain" />
-                  <span className="mt-2 block text-sm font-semibold text-[#183b63]">Open full payment screenshot</span>
+                  <span className="mt-2 block text-sm font-semibold text-[#a95636]">Open full payment screenshot</span>
                 </a>
               ) : (
                 <div className="mt-4"><Alert>There is no payment screenshot attached to this older request.</Alert></div>
@@ -201,7 +201,7 @@ export function FeaturedListingApprovalsPage() {
                 {paymentProofUrl && (
                   <a href={paymentProofUrl} target="_blank" rel="noreferrer" className="mt-4 inline-block">
                     <img src={paymentProofUrl} alt={`Legacy payment proof for ${roomName}`} className="max-h-80 rounded-lg border border-slate-200 object-contain" />
-                    <span className="mt-2 block text-sm font-semibold text-[#183b63]">Open full payment screenshot</span>
+                    <span className="mt-2 block text-sm font-semibold text-[#a95636]">Open full payment screenshot</span>
                   </a>
                 )}
                 {!canApprove && <div className="mt-4"><Alert>This room is no longer active with available spaces, so this legacy promotion cannot be approved.</Alert></div>}

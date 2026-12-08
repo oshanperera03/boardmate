@@ -316,7 +316,7 @@ export function OwnerRoomsPage() {
       <RoomStats rooms={rooms} />
       <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative min-w-[220px] flex-1"><Search className="absolute left-3 top-3 size-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search rooms or properties" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-blue-500" /></div>
+          <div className="relative min-w-[220px] flex-1"><Search className="absolute left-3 top-3 size-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search rooms or properties" className="h-10 w-full rounded-lg border border-[#e8e1d8] pl-9 pr-3 text-sm outline-none focus:border-[#d36a45]" /></div>
           <Filter size={17} className="text-slate-400" />
           <select value={propertyFilter} onChange={(event) => setPropertyFilter(event.target.value)} className="h-10 rounded-lg border border-slate-200 px-3 text-sm"><option value="">All properties</option>{properties.map((property) => <option key={property.id} value={property.id}>{property.propertyName}</option>)}</select>
           <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="h-10 rounded-lg border border-slate-200 px-3 text-sm"><option value="">All room types</option>{roomTypeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select>
@@ -538,10 +538,10 @@ export function RoomFormPage() {
           </div>
           <label className="mt-5 grid gap-1.5 text-sm font-semibold text-slate-700">
             Additional rental payment conditions
-            <textarea value={form.additionalPaymentConditions} onChange={(event) => updateField('additionalPaymentConditions', event.target.value)} maxLength={1000} className="min-h-[90px] rounded-lg border border-slate-200 px-3.5 py-3 text-sm font-normal outline-none focus:border-blue-500" placeholder="Example: utilities due separately at the end of each month." />
+            <textarea value={form.additionalPaymentConditions} onChange={(event) => updateField('additionalPaymentConditions', event.target.value)} maxLength={1000} className="min-h-[90px] rounded-lg border border-[#e8e1d8] px-3.5 py-3 text-sm font-normal outline-none focus:border-[#d36a45]" placeholder="Example: utilities due separately at the end of each month." />
           </label>
           {preview && (
-            <div className="mt-5 grid gap-3 rounded-xl bg-blue-50 p-4 text-sm sm:grid-cols-2">
+            <div className="mt-5 grid gap-3 rounded-xl bg-[#fff8f1] p-4 text-sm sm:grid-cols-2">
               <p className="text-slate-600">Gross advance rent <strong className="ml-1 text-slate-900">LKR {preview.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
               <p className="text-slate-600">BoardMate commission (10%) <strong className="ml-1 text-slate-900">LKR {preview.commissionAmount.toLocaleString('en-LK')}</strong></p>
               <p className="text-slate-600">Net owner amount <strong className="ml-1 text-slate-900">LKR {preview.netOwnerAmount.toLocaleString('en-LK')}</strong></p>
@@ -560,13 +560,13 @@ export function RoomFormPage() {
                   updateField('commissionAgreement', event.target.checked)
                   if (event.target.checked) setCommissionAgreementError('')
                 }}
-                className="mt-0.5 size-4 accent-[#183b63]"
+                className="mt-0.5 size-4 accent-[#c85d3b]"
               />
               <span>I agree to BoardMate's 10% commission, calculated once from one month's rent and deducted from my advance rent settlement. Version 1.0.</span>
             </label>
             {commissionAgreementError && <p id="commission-agreement-error" role="alert" className="mt-2 text-sm font-medium text-rose-700">{commissionAgreementError}</p>}
           </div>
-          <label className="mt-5 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.utilitiesIncluded} onChange={(event) => updateField('utilitiesIncluded', event.target.checked)} className="size-4 accent-[#183b63]" /> Utility bills are included in the monthly rent</label>
+          <label className="mt-5 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.utilitiesIncluded} onChange={(event) => updateField('utilitiesIncluded', event.target.checked)} className="size-4 accent-[#c85d3b]" /> Utility bills are included in the monthly rent</label>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
           <h2 className="text-lg font-bold text-slate-900">Capacity and occupancy</h2>
@@ -584,7 +584,7 @@ export function RoomFormPage() {
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
           <h2 className="text-lg font-bold text-slate-900">Room facilities</h2>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {facilityOptions.map((facility) => <label key={facility.value} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 text-sm text-slate-700"><input type="checkbox" checked={form.facilities.includes(facility.value)} onChange={() => updateField('facilities', form.facilities.includes(facility.value) ? form.facilities.filter((item) => item !== facility.value) : [...form.facilities, facility.value])} className="size-4 rounded accent-[#183b63]" /> {facility.label}</label>)}
+            {facilityOptions.map((facility) => <label key={facility.value} className="flex items-center gap-2 rounded-lg border border-[#e8e1d8] px-3 py-2.5 text-sm text-slate-700"><input type="checkbox" checked={form.facilities.includes(facility.value)} onChange={() => updateField('facilities', form.facilities.includes(facility.value) ? form.facilities.filter((item) => item !== facility.value) : [...form.facilities, facility.value])} className="size-4 rounded accent-[#c85d3b]" /> {facility.label}</label>)}
           </div>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
@@ -611,12 +611,12 @@ export function RoomFormPage() {
               if (file) setSelectedPhoto(file)
               event.currentTarget.value = ''
             }}
-            className="mt-4 block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#183b63]"
+            className="mt-4 block w-full rounded-lg border border-dashed border-[#ddd2c6] bg-[#faf7f2] p-3 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#a95636]"
           />
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
           <h2 className="text-lg font-bold text-slate-900">Availability</h2>
-          <label className="mt-5 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={temporarilyUnavailable} onChange={(event) => setTemporarilyUnavailable(event.target.checked)} className="size-4 accent-[#183b63]" /> Mark this room temporarily unavailable</label>
+          <label className="mt-5 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={temporarilyUnavailable} onChange={(event) => setTemporarilyUnavailable(event.target.checked)} className="size-4 accent-[#c85d3b]" /> Mark this room temporarily unavailable</label>
         </section>
         <div className="flex justify-end gap-3"><Link to="/owner/rooms" className={secondaryButtonClass}>Cancel</Link><button className={primaryButtonClass} disabled={submitting}>{submitting ? 'Saving…' : roomId ? 'Save changes' : 'Register room'}</button></div>
       </form>

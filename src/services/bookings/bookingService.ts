@@ -35,6 +35,17 @@ export interface CreditRedemptionReviewItem extends StudentCreditRedemptionReque
   bankBranch: string
 }
 
+export interface PendingCreditRedemptionSummary {
+  id: string
+  studentName: string
+  amount: number
+}
+
+export interface PendingCreditRedemptionSummaryResult {
+  count: number
+  items: PendingCreditRedemptionSummary[]
+}
+
 function toBooking(row: Row): BookingDocument {
   const booking = fromDatabaseRow<BookingDocument & { id: string }>(row)
   return { ...booking, bookingId: booking.id }
@@ -130,6 +141,42 @@ export async function getPendingCreditRedemptions(): Promise<CreditRedemptionRev
       studentEmail: student?.email || null,
     }
   })
+}
+
+export async function getPendingCreditRedemptionSummaries(): Promise<PendingCreditRedemptionSummaryResult> {
+  const client = await getSupabaseClient()
+  const { data: requestRows, count, error } = await client
+    .from('booking_credit_redemption_requests')
+    .select('id,student_id,amount', { count: 'exact' })
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+    .limit(5)
+  if (error) throw error
+  if (count === null) throw new Error('The pending credit redemption count was unavailable.')
+
+  const requests = requestRows ?? []
+  if (!requests.length) return { count, items: [] }
+
+  const studentIds = [...new Set(requests.map((request) => request.student_id))]
+  const { data: profiles, error: profilesError } = await client
+    .from('profiles')
+    .select('id,full_name')
+    .in('id', studentIds)
+  if (profilesError) throw profilesError
+
+  const studentNames = new Map((profiles ?? []).map((student) => [student.id, student.full_name]))
+  return {
+    count,
+    items: requests.map((row) => {
+      const amount = Number(row.amount)
+      if (!Number.isFinite(amount)) throw new Error('A pending credit redemption amount was invalid.')
+      return {
+        id: row.id,
+        studentName: studentNames.get(row.student_id) || 'Student',
+        amount,
+      }
+    }),
+  }
 }
 
 export async function reviewCreditRedemptionRequest(
@@ -272,6 +319,18 @@ export interface BookingCommissionProofReviewItem {
   proofUrl: string | null
 }
 
+export interface PendingBookingCommissionProofSummary {
+  bookingId: string
+  studentName: string
+  propertyName: string
+  roomName: string
+}
+
+export interface PendingBookingCommissionProofSummaryResult {
+  count: number
+  items: PendingBookingCommissionProofSummary[]
+}
+
 export interface BookingCommissionPaymentHistoryItem extends BookingCommissionProofReviewItem {
   id: string
   amount: number
@@ -359,6 +418,49 @@ export async function getPendingBookingCommissionProofs(): Promise<BookingCommis
       proofUrl: proofUrls[index],
     }]
   })
+}
+
+export async function getPendingBookingCommissionProofSummaries(): Promise<PendingBookingCommissionProofSummaryResult> {
+  const client = await getSupabaseClient()
+  const { data: proofRows, count, error } = await client
+    .from('booking_commission_proofs')
+    .select('booking_id', { count: 'exact' })
+    .eq('status', 'pending')
+    .order('created_at', { ascending: true })
+    .limit(5)
+  if (error) throw error
+  if (count === null) throw new Error('The pending booking payment count was unavailable.')
+
+  const proofs = proofRows ?? []
+  if (!proofs.length) return { count, items: [] }
+
+  const bookingIds = proofs.map((proof) => proof.booking_id)
+  const { data: bookings, error: bookingsError } = await client
+    .from('bookings')
+    .select('id,student_name,property_id,room_id')
+    .in('id', bookingIds)
+  if (bookingsError) throw bookingsError
+
+  const bookingRecords = bookings ?? []
+  const names = await getBookingNames(
+    [...new Set(bookingRecords.map((booking) => booking.property_id))],
+    [...new Set(bookingRecords.map((booking) => booking.room_id))],
+  )
+  const bookingsById = new Map(bookingRecords.map((booking) => [booking.id, booking]))
+  const items = proofs.map((proof) => {
+    const booking = bookingsById.get(proof.booking_id)
+    if (!booking) throw new Error('A pending booking payment is missing its booking details.')
+    return {
+      bookingId: proof.booking_id,
+      studentName: booking.student_name,
+      propertyName: names.propertyNames[booking.property_id] || 'Boarding property',
+      roomName: names.roomNames[booking.room_id] || 'Room',
+    }
+  })
+  return {
+    count,
+    items,
+  }
 }
 
 export async function getBookingCommissionPaymentHistory(): Promise<BookingCommissionPaymentHistoryItem[]> {

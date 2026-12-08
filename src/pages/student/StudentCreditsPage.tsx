@@ -109,8 +109,8 @@ export function StudentCreditsPage() {
       {successMessage && <div className="mb-5"><Alert type="success">{successMessage}</Alert></div>}
       {loading ? <Spinner label="Loading booking credits" /> : (
         <>
-          <section className="rounded-2xl border border-blue-100 bg-blue-50/60 p-6 sm:p-8">
-            <p className="text-sm font-semibold text-blue-800">Available credit</p>
+          <section className="rounded-2xl border border-[#eee4d8] bg-[#fff8f1] p-6 sm:p-8">
+            <p className="text-sm font-semibold text-[#945131]">Available credit</p>
             <p className="mt-2 text-3xl font-bold text-slate-900">{formatCreditAmount(balance)}</p>
             <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600">
               Credit is automatically applied to the initial payment on your next booking. You pay any shortfall, and excess credit stays available for a later booking.
@@ -144,7 +144,7 @@ export function StudentCreditsPage() {
           )}
 
           {redemptionStep === 'another' && (
-            <section className="mt-6 rounded-2xl border border-blue-200 bg-blue-50 p-6">
+            <section className="mt-6 rounded-2xl border border-[#ead1bf] bg-[#fff8f1] p-6">
               <h2 className="text-lg font-bold text-slate-900">You can use this credit for another booking</h2>
               <p className="mt-2 text-sm leading-6 text-slate-700">Find another boarding and your available credit will be applied to its initial payment. You can also continue with a bank redemption request instead.</p>
               <div className="mt-5 flex flex-wrap gap-3">
@@ -164,19 +164,19 @@ export function StudentCreditsPage() {
               <form onSubmit={submitRedemption} className="mt-5 grid gap-4 sm:grid-cols-2">
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                   Bank name
-                  <input value={bankName} onChange={(event) => setBankName(event.target.value)} required minLength={2} maxLength={120} autoComplete="organization" className="h-11 rounded-lg border border-slate-200 px-3.5 font-normal outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                  <input value={bankName} onChange={(event) => setBankName(event.target.value)} required minLength={2} maxLength={120} autoComplete="organization" className="h-11 rounded-lg border border-[#e8e1d8] px-3.5 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15" />
                 </label>
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                   Account holder name
-                  <input value={accountName} onChange={(event) => setAccountName(event.target.value)} required minLength={2} maxLength={120} autoComplete="name" className="h-11 rounded-lg border border-slate-200 px-3.5 font-normal outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                  <input value={accountName} onChange={(event) => setAccountName(event.target.value)} required minLength={2} maxLength={120} autoComplete="name" className="h-11 rounded-lg border border-[#e8e1d8] px-3.5 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15" />
                 </label>
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                   Account number
-                  <input value={accountNumber} onChange={(event) => setAccountNumber(event.target.value)} required minLength={4} maxLength={64} autoComplete="off" className="h-11 rounded-lg border border-slate-200 px-3.5 font-normal outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                  <input value={accountNumber} onChange={(event) => setAccountNumber(event.target.value)} required minLength={4} maxLength={64} autoComplete="off" className="h-11 rounded-lg border border-[#e8e1d8] px-3.5 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15" />
                 </label>
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                   Bank branch
-                  <input value={bankBranch} onChange={(event) => setBankBranch(event.target.value)} required minLength={2} maxLength={120} autoComplete="organization" className="h-11 rounded-lg border border-slate-200 px-3.5 font-normal outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
+                  <input value={bankBranch} onChange={(event) => setBankBranch(event.target.value)} required minLength={2} maxLength={120} autoComplete="organization" className="h-11 rounded-lg border border-[#e8e1d8] px-3.5 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15" />
                 </label>
                 <div className="flex flex-wrap justify-end gap-3 sm:col-span-2">
                   <button type="button" onClick={() => setRedemptionStep('question')} className={secondaryButtonClass} disabled={busy}>Back</button>

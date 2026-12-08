@@ -43,7 +43,7 @@ const AccountSuspendedPage = lazy(() => import('./pages/shared/RolePages').then(
 function NotFound() {
   return (
     <main className="grid min-h-screen place-items-center px-5">
-      <div className="text-center"><p className="text-sm font-bold uppercase tracking-widest text-blue-700">404</p><h1 className="mt-2 text-2xl font-bold text-slate-900">Page not found</h1><a href="/" className="mt-4 inline-block text-sm font-semibold text-[#183b63]">Back to home</a></div>
+      <div className="text-center"><p className="text-sm font-bold uppercase tracking-widest text-[#a95636]">404</p><h1 className="mt-2 text-2xl font-bold text-slate-900">Page not found</h1><a href="/" className="mt-4 inline-block text-sm font-semibold text-[#a95636]">Back to home</a></div>
     </main>
   )
 }

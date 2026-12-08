@@ -87,7 +87,7 @@ export function CreditRedemptionsPage() {
             <article key={request.id} className="rounded-xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <p className="text-xs font-semibold text-blue-700">{request.studentEmail || 'Student account'}</p>
+                  <p className="text-xs font-semibold text-[#a95636]">{request.studentEmail || 'Student account'}</p>
                   <h2 className="mt-1 text-lg font-bold text-slate-900">{request.studentName}</h2>
                   <p className="mt-1 text-sm text-slate-500">Requested {new Date(request.createdAt).toLocaleString('en-LK')}</p>
                 </div>

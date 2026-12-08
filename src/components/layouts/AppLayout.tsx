@@ -15,7 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { logout } from '../../services/auth/authService'
 import { useAuth } from '../../contexts/AuthContext'
 import { Alert, Brand } from '../common/UI'
@@ -24,8 +24,8 @@ import { markAllNotificationsRead, markNotificationRead, subscribeToNotification
 import type { NotificationDocument } from '../../types/booking'
 
 const linkStyle = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
-    isActive ? 'bg-blue-50 text-[#183b63]' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+  `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+    isActive ? 'bg-[#242323] text-white shadow-[0_8px_24px_rgba(36,35,35,0.14)]' : 'text-[#625d57] hover:bg-[#faf6f0] hover:text-[#292522]'
   }`
 
 export function AppLayout() {
@@ -37,6 +37,7 @@ export function AppLayout() {
   const [notifications, setNotifications] = useState<NotificationDocument[]>([])
   const notificationsRef = useRef<HTMLDivElement>(null)
   const navigate = useNavigate()
+  const location = useLocation()
   const role = profile?.role
   const unreadNotificationCount = notifications.filter((notification) => !notification.isRead).length
   const unreadNotificationBadge = unreadNotificationCount > 99 ? '99+' : String(unreadNotificationCount)
@@ -109,35 +110,40 @@ export function AppLayout() {
   }
 
   const sidebar = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-[72px] items-center justify-between border-b border-slate-100 px-5">
+    <div className="flex h-full flex-col bg-white">
+      <div className="flex h-[76px] items-center justify-between border-b border-[#eee8df] px-5">
         <Brand />
-        <button className="rounded-md p-2 text-slate-500 lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Close menu">
+        <button className="rounded-full p-2 text-slate-500 transition hover:bg-[#faf6f0] hover:text-[#292522] lg:hidden" onClick={() => setMobileOpen(false)} aria-label="Close menu">
           <X size={20} />
         </button>
       </div>
-      <div className="px-5 py-6">
-        <p className="text-xs font-semibold uppercase tracking-widest text-slate-400">{role} workspace</p>
-        <p className="mt-1 truncate text-sm font-semibold text-slate-800">{profile?.fullName}</p>
+      <div className="mx-3 mt-5 flex items-center gap-3 rounded-2xl border border-[#eee8df] bg-[#faf7f2] p-3.5">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#f7dfd1] font-serif text-lg font-semibold text-[#a95636]">{profile?.fullName?.charAt(0).toUpperCase()}</span>
+        <div className="min-w-0">
+          <p className="truncate text-sm font-semibold text-[#242323]">{profile?.fullName}</p>
+          <p className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#a95636]">{role} workspace</p>
+        </div>
       </div>
+      <p className="px-5 pb-2 pt-7 text-[10px] font-bold uppercase tracking-[0.2em] text-[#aaa39a]">Workspace</p>
       <nav className="flex-1 space-y-1 px-3" aria-label="Main navigation">
         {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className={linkStyle} onClick={() => setMobileOpen(false)}>
             <span className="relative inline-flex shrink-0">
-              <Icon size={18} />
+              <Icon size={18} className="text-[#bc6445] transition-transform group-hover:scale-105" />
               {label === 'Notifications' && unreadNotificationCount > 0 && (
                 <span className="absolute -right-2 -top-2 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white">
                   {unreadNotificationBadge}
                 </span>
               )}
             </span>
-            {label}
+            <span className="min-w-0 flex-1">{label}</span>
+            <span className="ml-auto size-1.5 rounded-full bg-[#e8a181] opacity-0 transition-opacity group-[.active]:opacity-100" />
           </NavLink>
         ))}
       </nav>
-      <div className="border-t border-slate-100 p-3">
+      <div className="border-t border-[#eee8df] p-3">
         {logoutError && <div className="mb-2"><Alert>{logoutError}</Alert></div>}
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100" onClick={handleLogout}>
+        <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#625d57] transition hover:bg-[#faf6f0] hover:text-[#292522]" onClick={handleLogout}>
           <LogOut size={18} /> Sign out
         </button>
       </div>
@@ -145,23 +151,26 @@ export function AppLayout() {
   )
 
   return (
-    <div className="min-h-screen bg-[#f7f9fc]">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-slate-200 bg-white lg:block">{sidebar}</aside>
+    <div className="min-h-screen bg-[#faf8f4]">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-[#eee8df] lg:block">{sidebar}</aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <button className="absolute inset-0 bg-slate-950/30" onClick={() => setMobileOpen(false)} aria-label="Close navigation" />
-          <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-xl">{sidebar}</aside>
+          <aside className="absolute inset-y-0 left-0 w-72 shadow-xl">{sidebar}</aside>
         </div>
       )}
       <div className="lg:pl-64">
-        <header className="sticky top-0 z-20 flex h-[68px] items-center justify-between border-b border-slate-200 bg-white/95 px-5 backdrop-blur sm:px-8">
-          <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
+        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between border-b border-[#eee8df]/80 bg-white/95 px-5 backdrop-blur-xl sm:px-8">
+          <button className="rounded-xl p-2 text-slate-600 transition hover:bg-[#faf6f0] hover:text-[#292522] lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation">
             <Menu size={21} />
           </button>
-          <span className="hidden text-sm font-medium text-slate-500 sm:block">A trusted place to find your next home</span>
+          <div className="hidden items-center gap-3 sm:flex">
+            <span className="size-2 rounded-full bg-[#c85d3b]" />
+            <span className="font-serif text-lg text-[#242323]">Your next step starts here.</span>
+          </div>
           <div className="ml-auto flex items-center gap-3">
             <div ref={notificationsRef} className="relative">
-              <button type="button" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100" aria-label={`Notifications${unreadNotificationCount > 0 ? `, ${unreadNotificationCount} unread` : ''}`}>
+              <button type="button" onClick={() => setNotificationsOpen((open) => !open)} className="relative rounded-xl border border-transparent p-2 text-slate-600 transition hover:border-[#eee8df] hover:bg-[#faf6f0] hover:text-[#292522]" aria-label={`Notifications${unreadNotificationCount > 0 ? `, ${unreadNotificationCount} unread` : ''}`}>
                 <Bell size={19} />
                 {unreadNotificationCount > 0 && (
                   <span className="absolute -right-1 -top-1 grid min-h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-bold leading-none text-white ring-2 ring-white">
@@ -170,11 +179,11 @@ export function AppLayout() {
                 )}
               </button>
               {notificationsOpen && (
-                <div className="absolute right-0 mt-2 w-[min(340px,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl">
-                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                    <span className="text-sm font-bold text-slate-900">Notifications</span>
+                <div className="absolute right-0 mt-2 w-[min(360px,calc(100vw-2.5rem))] overflow-hidden rounded-2xl border border-[#eee8df] bg-white shadow-[0_20px_60px_rgba(36,35,35,0.14)]">
+                  <div className="flex items-center justify-between border-b border-[#eee8df] px-4 py-3.5">
+                    <span className="font-serif text-lg text-[#242323]">Notifications</span>
                     {unreadNotificationCount > 0 && (
-                      <button type="button" onClick={() => { if (profile?.uid) void markAllNotificationsRead(profile.uid) }} className="text-xs font-semibold text-[#183b63]">Mark all read</button>
+                      <button type="button" onClick={() => { if (profile?.uid) void markAllNotificationsRead(profile.uid) }} className="text-xs font-semibold text-[#a95636]">Mark all read</button>
                     )}
                   </div>
                   {notificationError && <div className="p-3"><Alert>{notificationError}</Alert></div>}
@@ -191,21 +200,23 @@ export function AppLayout() {
                           else if (notification.bookingId || notification.relatedBookingId) navigate(role === 'owner' ? '/owner/bookings' : '/student/bookings')
                           else navigate(role === 'owner' ? '/owner' : role === 'admin' ? '/admin' : '/student')
                         }}
-                        className={`block w-full border-b border-slate-100 px-4 py-3 text-left ${notification.isRead ? 'bg-white' : 'bg-blue-50/60'}`}
+                        className={`block w-full border-b border-[#eee8df] px-4 py-3 text-left transition hover:bg-[#faf6f0] ${notification.isRead ? 'bg-white' : 'bg-[#fff4eb]'}`}
                       >
-                        <p className="text-sm font-semibold text-slate-800">{notification.title}</p>
-                        <p className="mt-1 text-xs leading-5 text-slate-500">{notification.message}</p>
+                        <p className="text-sm font-semibold text-[#242323]">{notification.title}</p>
+                        <p className="mt-1 text-xs leading-5 text-[#77736e]">{notification.message}</p>
                       </button>
                     ))}
                   </div>
                 </div>
               )}
             </div>
-            <span className="hidden max-w-[220px] truncate text-sm font-medium text-slate-700 sm:block">{profile?.email}</span>
-            <div className="grid size-9 place-items-center rounded-full bg-blue-50 text-sm font-bold text-[#183b63]">{profile?.fullName?.charAt(0).toUpperCase()}</div>
+            <span className="hidden max-w-[220px] truncate text-sm font-medium text-[#625d57] sm:block">{profile?.email}</span>
+            <div className="grid size-9 place-items-center rounded-full bg-[#242323] font-serif text-sm font-bold text-white">{profile?.fullName?.charAt(0).toUpperCase()}</div>
           </div>
         </header>
-        <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8 lg:px-10"><Outlet /></main>
+        <main className="mx-auto w-full max-w-[1600px] px-5 py-7 sm:px-8 lg:px-12">
+          <div key={location.pathname} className="workspace-page-enter min-w-0"><Outlet /></div>
+        </main>
       </div>
     </div>
   )

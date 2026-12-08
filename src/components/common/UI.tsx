@@ -32,7 +32,7 @@ export function Field({ label, hint, error, id, ...props }: FieldProps) {
       <label htmlFor={inputId} className="text-sm font-semibold text-slate-700">{label}</label>
       <input
         id={inputId}
-        className={`h-11 w-full rounded-lg border bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 disabled:bg-slate-50 ${error ? 'border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100' : 'border-slate-200 focus:border-blue-500 focus:ring-4 focus:ring-blue-100'}`}
+        className={`h-11 w-full rounded-xl border bg-white px-3.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 disabled:bg-slate-50 ${error ? 'border-rose-300 focus:border-rose-500 focus:ring-4 focus:ring-rose-100' : 'border-[#e8e1d8] focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15'}`}
         {...props}
         aria-invalid={error ? true : props['aria-invalid']}
         aria-describedby={describedBy}
@@ -52,8 +52,8 @@ export function Alert({
 }) {
   const styles = {
     error: 'border-rose-200 bg-rose-50 text-rose-800',
-    success: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-    info: 'border-blue-200 bg-blue-50 text-blue-800',
+    success: 'border-[#ead1bf] bg-[#fdf2e9] text-[#945131]',
+    info: 'border-[#ead1bf] bg-[#fff8f1] text-[#71442f]',
   }
   const Icon = type === 'error' ? AlertCircle : CheckCircle2
   return (
@@ -85,22 +85,23 @@ export function PageTitle({
   action?: ReactNode
 }) {
   return (
-    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        {eyebrow && <p className="mb-1 text-xs font-bold uppercase tracking-[0.14em] text-blue-700">{eyebrow}</p>}
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">{title}</h1>
-        {description && <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">{description}</p>}
+    <div className="relative isolate mb-7 flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[22px] border border-[#e8e1d8] bg-gradient-to-br from-white via-white to-[#f8eee5] p-5 shadow-[0_8px_30px_rgba(47,37,29,0.04)] sm:p-7">
+      <span aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 size-52 rounded-full border-[26px] border-[#d36a45]/[0.07]" />
+      <div className="relative">
+        {eyebrow && <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-[#fff0e6] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] text-[#a95636]"><span className="size-1.5 rounded-full bg-[#d36a45]" />{eyebrow}</p>}
+        <h1 className="font-serif text-3xl font-medium tracking-tight text-[#242323] sm:text-4xl">{title}</h1>
+        {description && <p className="mt-2 max-w-2xl text-sm leading-6 text-[#77736e] sm:text-base">{description}</p>}
       </div>
-      {action}
+      {action && <div className="relative">{action}</div>}
     </div>
   )
 }
 
 export function StatusPill({ children, tone = 'slate' }: { children: ReactNode; tone?: 'blue' | 'green' | 'amber' | 'red' | 'slate' }) {
   const tones = {
-    blue: 'bg-blue-50 text-blue-700 ring-blue-200',
-    green: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-    amber: 'bg-amber-50 text-amber-800 ring-amber-200',
+    blue: 'bg-[#f5ede4] text-[#4c4037] ring-[#d9c9b8]',
+    green: 'bg-[#edf3e9] text-[#426240] ring-[#c6d6bd]',
+    amber: 'bg-[#fff0e6] text-[#a95636] ring-[#e6c6b3]',
     red: 'bg-rose-50 text-rose-700 ring-rose-200',
     slate: 'bg-slate-100 text-slate-700 ring-slate-200',
   }
@@ -108,7 +109,7 @@ export function StatusPill({ children, tone = 'slate' }: { children: ReactNode; 
 }
 
 export const primaryButtonClass =
-  'inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-[#183b63] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#102d4d] focus:outline-none focus:ring-4 focus:ring-blue-200 disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#c85d3b] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:bg-[#a9472a] hover:shadow-md focus:outline-none focus:ring-4 focus:ring-[#d36a45]/25 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:translate-y-0'
 
 export const secondaryButtonClass =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-blue-100 disabled:cursor-not-allowed disabled:opacity-60'
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-full border border-[#e8e1d8] bg-white px-4 py-2 text-sm font-semibold text-[#373431] transition duration-300 hover:border-[#d36a45]/40 hover:bg-[#fff8f1] focus:outline-none focus:ring-4 focus:ring-[#d36a45]/15 disabled:cursor-not-allowed disabled:opacity-60'

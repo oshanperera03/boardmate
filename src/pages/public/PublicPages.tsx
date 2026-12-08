@@ -1,151 +1,211 @@
-import { useState, type FormEvent } from 'react'
-import { ArrowRight, BadgeCheck, Building2, CheckCircle2, GraduationCap, House, MapPin, Search, ShieldCheck, Star } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { ArrowRight, BadgeCheck, CheckCircle2, MapPin, Menu, MessageCircle, Search, ShieldCheck, X } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { ScrollReveal } from '../../components/animations/ScrollReveal'
 import { useAuth } from '../../contexts/AuthContext'
 import { login, loginAsAdmin, logout, register, requestPasswordReset } from '../../services/auth/authService'
+import { getPublicPlatformStats } from '../../services/discovery/discoveryService'
 import { getAppErrorMessage, emailPattern, sriLankanPhonePattern, strongPasswordPattern } from '../../utils/validation'
 import { Alert, Brand, Field, primaryButtonClass, secondaryButtonClass, Spinner } from '../../components/common/UI'
 import { AuthCard } from '../../components/auth/AuthCard'
 
+function AnimatedCount({ value }: { value: number | null }) {
+  const [count, setCount] = useState(0)
+
+  useEffect(() => {
+    if (value === null) return
+
+    let frame = 0
+    let startTime: number | null = null
+    const duration = 2200
+    const updateCount = (timestamp: number) => {
+      if (startTime === null) startTime = timestamp
+      const progress = Math.min((timestamp - startTime) / duration, 1)
+      setCount(Math.round(value * (1 - Math.pow(1 - progress, 3))))
+      if (progress < 1) frame = window.requestAnimationFrame(updateCount)
+    }
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      frame = window.requestAnimationFrame(() => setCount(value))
+    } else {
+      frame = window.requestAnimationFrame(updateCount)
+    }
+
+    return () => window.cancelAnimationFrame(frame)
+  }, [value])
+
+  const displayedCount = count < 10
+    ? count.toLocaleString('en-LK')
+    : `${(Math.floor(count / 10) * 10).toLocaleString('en-LK')}+`
+
+  return value === null ? <>—</> : <>{displayedCount}</>
+}
+
 export function LandingPage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [platformStats, setPlatformStats] = useState<{ registeredStudents: number; approvedBoardings: number; studentsHoused: number } | null>(null)
+  const [statsError, setStatsError] = useState('')
+
+  useEffect(() => {
+    let isMounted = true
+    void getPublicPlatformStats()
+      .then((stats) => {
+        if (isMounted) setPlatformStats(stats)
+      })
+      .catch((issue: unknown) => {
+        if (isMounted) setStatsError(getAppErrorMessage(issue))
+      })
+    return () => { isMounted = false }
+  }, [])
+
   return (
-    <div className="min-h-screen bg-white">
-      <header className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
-        <Brand />
-        <nav className="flex items-center gap-2 sm:gap-3">
-          <Link to="/login" className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Sign in</Link>
-          <Link to="/register" className={primaryButtonClass}>Join as a student</Link>
-        </nav>
+    <div className="min-h-screen overflow-hidden bg-[#faf8f4] text-[#242323]">
+      <header className="sticky top-0 z-40 border-b border-[#eee8df]/80 bg-white/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-[76px] max-w-[1600px] items-center justify-between px-5 sm:px-8 lg:px-12">
+          <Brand />
+          <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
+            <a href="#explore" className="text-sm font-medium text-[#5b5650] transition hover:text-[#bd5b39]">Explore</a>
+            <a href="#how-it-works" className="text-sm font-medium text-[#5b5650] transition hover:text-[#bd5b39]">How it works</a>
+            <Link to="/owner/register" className="text-sm font-medium text-[#5b5650] transition hover:text-[#bd5b39]">List your boarding</Link>
+            <Link to="/login" className="text-sm font-semibold text-[#393431] transition hover:text-[#bd5b39]">Sign in</Link>
+            <Link to="/register" className={`${primaryButtonClass} px-5`}>Join BoardMate <ArrowRight size={16} /></Link>
+          </nav>
+          <button type="button" className="grid size-11 place-items-center rounded-full border border-[#eee8df] bg-white text-[#393431] md:hidden" onClick={() => setMobileMenuOpen((open) => !open)} aria-expanded={mobileMenuOpen} aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}>
+            {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
+        {mobileMenuOpen && <nav className="grid gap-1 border-t border-[#eee8df] bg-white px-5 py-4 md:hidden" aria-label="Mobile navigation">
+          <a onClick={() => setMobileMenuOpen(false)} href="#explore" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">Explore</a>
+          <a onClick={() => setMobileMenuOpen(false)} href="#how-it-works" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">How it works</a>
+          <Link onClick={() => setMobileMenuOpen(false)} to="/owner/register" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">List your boarding</Link>
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <Link onClick={() => setMobileMenuOpen(false)} to="/login" className={`${secondaryButtonClass} rounded-full`}>Sign in</Link>
+            <Link onClick={() => setMobileMenuOpen(false)} to="/register" className={`${primaryButtonClass} rounded-full`}>Join BoardMate</Link>
+          </div>
+        </nav>}
       </header>
       <main>
-        <ScrollReveal className="relative overflow-hidden bg-[#f4f8fc]">
-          <div className="absolute -right-32 -top-32 size-[520px] rounded-full border-[80px] border-white/60" />
-          <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-20 sm:px-8 sm:py-28 lg:grid-cols-[1.15fr_0.85fr]">
-            <div>
-              <span className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-white px-3 py-1.5 text-xs font-semibold text-[#183b63]">
-                <span className="size-1.5 rounded-full bg-emerald-500" /> Made for campus life in Sri Lanka
-              </span>
-              <h1 className="mt-6 max-w-2xl text-4xl font-bold leading-[1.12] tracking-tight text-slate-950 sm:text-6xl">
-                Looking for a place for your <span className="text-[#2b65a0]">university journey?</span>
-              </h1>
-              <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg sm:leading-8">
-                Find student-friendly rooms around campus, compare prices and facilities, and read reviews from students who have stayed there.
-              </p>
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link to="/register" className={primaryButtonClass}>Find your student home <ArrowRight size={17} /></Link>
-                <Link to="/owner/register" className={secondaryButtonClass}>List a place to stay</Link>
+        <section className="w-full bg-[#faf8f4]">
+          <div className="mx-auto grid min-h-[calc(100svh-76px)] max-w-[1600px] items-center gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:gap-12 lg:px-12">
+            <div className="py-6 lg:py-12">
+              <span className="hero-copy-in hero-copy-delay-1 inline-flex w-fit items-center gap-2 rounded-full bg-[#fff0e6] px-4 py-2 text-[11px] font-bold tracking-[0.12em] text-[#a95636]"><BadgeCheck size={14} /> TRUSTED STUDENT ACCOMMODATION</span>
+              <h1 className="hero-copy-in hero-copy-delay-2 mt-6 max-w-2xl font-serif text-[clamp(3rem,6.2vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.045em] text-[#242323]">Find the place where you <span className="text-[#c85d3b]">belong.</span></h1>
+              <p className="hero-copy-in hero-copy-delay-3 mt-5 max-w-xl text-base leading-7 text-[#6c6259] sm:text-lg sm:leading-8">Discover comfortable student boardings and shared housing near your campus. Compare the details and take your next step with confidence.</p>
+              <div className="hero-copy-in hero-copy-delay-3 mt-7 flex flex-wrap gap-3">
+                <Link to="/student/search" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#c85d3b] px-6 text-sm font-bold text-white shadow-md shadow-[#c85d3b]/15 transition hover:-translate-y-0.5 hover:bg-[#a9472a]">Explore boardings <ArrowRight size={17} /></Link>
+                <a href="#how-it-works" className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#ddd2c6] bg-white px-6 text-sm font-semibold text-[#393431] transition hover:border-[#c85d3b]/50 hover:bg-[#fff8f1]">How it works</a>
               </div>
-              <div className="mt-8 flex items-center gap-2 text-sm text-slate-500"><ShieldCheck size={17} className="text-emerald-600" /> Owner accounts are reviewed to help build a trusted community.</div>
+              <div className="hero-copy-in hero-copy-delay-3 mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-[#e8dfd3] pt-5 sm:gap-5">
+                <div><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.registeredStudents ?? null} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Registered students</p></div>
+                <div className="border-l border-[#e8dfd3] pl-3 sm:pl-5"><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.approvedBoardings ?? null} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Approved boardings</p></div>
+                <div className="border-l border-[#e8dfd3] pl-3 sm:pl-5"><p className="font-serif text-2xl font-semibold text-[#242323] sm:text-3xl"><AnimatedCount value={platformStats?.studentsHoused ?? null} /></p><p className="mt-1 text-[11px] font-medium leading-4 text-[#77736e] sm:text-xs">Students housed</p></div>
+              </div>
+              {statsError && <p role="alert" className="mt-3 max-w-md text-xs leading-5 text-[#a95636]">Live community totals could not be loaded: {statsError}</p>}
+              <div className="hero-copy-in hero-copy-delay-3 mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs font-medium text-[#6c6259]"><span className="inline-flex items-center gap-2"><ShieldCheck size={15} className="text-[#b96343]" /> Owner accounts reviewed</span><span className="inline-flex items-center gap-2"><MapPin size={15} className="text-[#b96343]" /> Search near your campus</span></div>
             </div>
-            <div className="hidden lg:block">
-              <div className="relative mx-auto max-w-[440px] rounded-[30px] border border-blue-100 bg-white p-6 shadow-[0_30px_90px_rgba(35,78,125,0.12)]">
-                <div className="flex items-center justify-between">
-                  <div><p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Your next chapter</p><p className="mt-1 text-lg font-bold text-slate-900">A better start near campus</p></div>
-                  <span className="grid size-11 place-items-center rounded-2xl bg-blue-50 text-[#2b65a0]"><House size={22} /></span>
+            <div className="relative min-h-[420px] overflow-hidden rounded-[26px] bg-[#e8dfd3] shadow-[0_24px_70px_rgba(62,48,37,0.12)] sm:min-h-[500px] lg:min-h-[620px]">
+              <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1800&q=85" alt="Warm, welcoming student living space" fetchPriority="high" className="hero-photo absolute inset-0 size-full object-cover object-center" />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#211a16]/35 via-transparent to-transparent" />
+              <div className="hero-copy-in hero-copy-delay-3 absolute bottom-4 left-4 right-4 grid gap-3 sm:bottom-6 sm:left-6 sm:right-6 sm:grid-cols-2">
+                <div className="rounded-2xl border border-white/70 bg-white/90 p-4 shadow-lg backdrop-blur">
+                  <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-widest text-[#a95636]"><MapPin size={14} /> Find a place near your campus</p>
+                  <p className="mt-2 font-serif text-lg leading-snug text-[#242323]">Closer to campus. Closer to feeling at home.</p>
                 </div>
-                <div className="mt-6 rounded-2xl bg-[#eaf2fa] p-5">
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-11 place-items-center rounded-full bg-white text-[#2b65a0]"><MapPin size={22} /></span>
-                    <div><p className="text-sm font-bold text-slate-800">Search around campus</p><p className="text-xs text-slate-500">Explore locations that fit your plans</p></div>
-                    <Search className="ml-auto text-[#2b65a0]" size={19} />
-                  </div>
+                <div className="hidden items-center gap-3 rounded-2xl border border-white/70 bg-white/90 p-4 shadow-lg backdrop-blur sm:flex">
+                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-[#fff0e6] text-[#bd5b39]"><BadgeCheck size={19} /></span>
+                  <div><p className="text-sm font-semibold text-[#242323]">Reviewed owner accounts</p><p className="mt-1 text-xs text-[#77736e]">Listings are reviewed before going live.</p></div>
                 </div>
-                <div className="mt-3 rounded-2xl border border-slate-100 p-5">
-                  <div className="flex items-center gap-3">
-                    <span className="grid size-11 place-items-center rounded-full bg-amber-50 text-amber-700"><Star size={21} /></span>
-                    <div><p className="text-sm font-bold text-slate-800">Compare with confidence</p><p className="text-xs text-slate-500">Rooms, facilities, prices and reviews</p></div>
-                    <BadgeCheck className="ml-auto text-emerald-600" size={19} />
-                  </div>
-                </div>
-                <p className="mt-5 text-center text-xs text-slate-400">Find a place that feels right for your student life.</p>
               </div>
             </div>
           </div>
-        </ScrollReveal>
-        <ScrollReveal className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Your university journey, made easier</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Find more than a room. Find your fit.</h2>
-            <p className="mt-3 leading-7 text-slate-500">The right place can make settling into campus life feel a little easier. Boardmate helps you explore options and make an informed choice.</p>
+        </section>
+        <ScrollReveal className="relative flex min-h-screen items-center overflow-hidden px-5 py-12 sm:px-8 sm:py-20">
+          <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover opacity-30" />
+          <div className="absolute inset-0 bg-[#faf8f4]/85" />
+          <div className="relative mx-auto w-full max-w-[1600px]">
+          <div className="grid gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:items-end">
+            <div><p className="reveal-text text-xs font-bold uppercase tracking-[0.2em] text-[#ad5a39]">The search, made simpler</p><h2 className="reveal-text reveal-text-delay-1 mt-4 max-w-xl font-serif text-4xl leading-tight tracking-tight text-[#242323] sm:text-5xl">More than a room. A better start.</h2></div>
+            <p className="reveal-text reveal-text-delay-2 max-w-2xl text-base leading-7 text-[#77736e] sm:text-lg sm:leading-8">BoardMate brings the details that help students choose together—from nearby campuses and monthly prices to room facilities and genuine student reviews.</p>
           </div>
-          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <span className="grid size-11 place-items-center rounded-xl bg-blue-50 text-[#2b65a0]"><MapPin size={22} /></span>
-              <h3 className="mt-4 font-bold text-slate-900">Search near campus</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">Explore properties by campus and distance to find a location that works for your daily routine.</p>
-            </article>
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <span className="grid size-11 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><Search size={22} /></span>
-              <h3 className="mt-4 font-bold text-slate-900">Compare room details</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">Check monthly prices, available spaces, facilities and other details before you decide.</p>
-            </article>
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <span className="grid size-11 place-items-center rounded-xl bg-amber-50 text-amber-700"><Star size={22} /></span>
-              <h3 className="mt-4 font-bold text-slate-900">Read real experiences</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">See ratings and reviews shared by students who have completed a stay at the property.</p>
-            </article>
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-              <span className="grid size-11 place-items-center rounded-xl bg-violet-50 text-violet-700"><CheckCircle2 size={22} /></span>
-              <h3 className="mt-4 font-bold text-slate-900">Request a booking</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">When a room feels right, send a booking request and follow its status from your account.</p>
-            </article>
+          <div id="explore" className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { icon: MapPin, title: 'Stay close to campus', text: 'Explore real boardings by campus and nearby area, with distances shown when location data is available.' },
+              { icon: Search, title: 'Compare what matters', text: 'Review monthly prices, room types, available spaces, facilities and property details.' },
+              { icon: MessageCircle, title: 'Hear from students', text: 'Read reviews shared by students after a completed stay.' },
+              { icon: CheckCircle2, title: 'Keep your next steps clear', text: 'Arrange a visit and follow your booking request through your BoardMate account.' },
+            ].map(({ icon: Icon, title, text }, index) => (
+              <article key={title} className={`reveal-text reveal-text-delay-${index % 3 + 1} group rounded-[20px] border border-[#eee4d8] bg-white p-6 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(62,48,37,0.09)] sm:p-7`}>
+                <span className={`grid size-12 place-items-center rounded-2xl ${index % 2 ? 'bg-[#f5ede4] text-[#7d5b44]' : 'bg-[#fff0e6] text-[#bd5b39]'}`}><Icon size={22} /></span>
+                <h3 className={`reveal-text reveal-text-delay-${index % 3 + 1} mt-5 font-serif text-xl text-[#202321]`}>{title}</h3>
+                <p className={`reveal-text reveal-text-delay-${index % 3 + 1} mt-2 text-sm leading-6 text-[#77736e]`}>{text}</p>
+              </article>
+            ))}
+          </div>
           </div>
         </ScrollReveal>
-        <ScrollReveal className="bg-[#f4f8fc] px-5 py-16 sm:px-8 sm:py-20">
-          <div className="mx-auto max-w-7xl">
-            <div className="mx-auto max-w-2xl text-center">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">A simple way to get started</p>
-              <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">From searching to settling in</h2>
-              <p className="mt-3 leading-7 text-slate-500">Take it one step at a time. Your next chapter starts with finding the place that works for you.</p>
-            </div>
-            <div className="mt-10 grid gap-5 md:grid-cols-3">
+        <ScrollReveal id="how-it-works" className="relative flex min-h-screen items-center overflow-hidden bg-[#f4eee6] px-5 py-16 sm:px-8 sm:py-24">
+          <img src="https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover opacity-20" />
+          <div className="absolute inset-0 bg-[#f4eee6]/85" />
+          <div className="relative mx-auto w-full max-w-[1600px]">
+            <div className="mx-auto max-w-2xl text-center"><p className="reveal-text text-xs font-bold uppercase tracking-[0.2em] text-[#ad5a39]">A clear path to your next place</p><h2 className="reveal-text reveal-text-delay-1 mt-4 font-serif text-4xl leading-tight tracking-tight sm:text-5xl">Find it. Visit. Decide.</h2><p className="reveal-text reveal-text-delay-2 mt-4 leading-7 text-[#77736e]">Take the next step when you’re ready. Your account keeps your requests and updates together.</p></div>
+            <div className="mt-12 grid gap-5 md:grid-cols-3">
               {[
-                { number: '01', title: 'Create your free account', description: 'Sign up as a student to access property listings and manage your accommodation search.' },
-                { number: '02', title: 'Explore and compare', description: 'Browse properties, check room availability and pricing, and read student reviews.' },
-                { number: '03', title: 'Send a booking request', description: 'Choose a room and contact the owner through a booking request on Boardmate.' },
-              ].map((step) => (
-                <article key={step.number} className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-7">
-                  <p className="text-sm font-bold tracking-widest text-[#2b65a0]">{step.number}</p>
-                  <h3 className="mt-3 text-lg font-bold text-slate-900">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-500">{step.description}</p>
+                { number: '01', title: 'Discover', description: 'Search available rooms and compare locations, monthly prices and facilities.' },
+                { number: '02', title: 'Arrange a visit', description: 'Choose a preferred visit date and follow the owner’s response in your account.' },
+                { number: '03', title: 'Make your decision', description: 'Review the room in person, then continue through the existing BoardMate booking process.' },
+              ].map((step, index) => (
+                <article key={step.number} className={`reveal-text reveal-text-delay-${index + 1} relative rounded-[20px] border border-[#eee4d8] bg-white p-7 sm:p-8`}>
+                  <p className="reveal-text font-serif text-5xl text-[#c85d3b]">{step.number}</p><h3 className="reveal-text reveal-text-delay-1 mt-5 font-serif text-2xl">{step.title}</h3><p className="reveal-text reveal-text-delay-2 mt-2 text-sm leading-6 text-[#77736e]">{step.description}</p>
+                  {index < 2 && <div className="absolute right-7 top-10 hidden h-px w-8 bg-[#eadfd3] md:block" />}
                 </article>
               ))}
             </div>
           </div>
         </ScrollReveal>
-        <ScrollReveal className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-700">One community, two journeys</p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">A better experience for students and owners</h2>
-            <p className="mt-3 leading-7 text-slate-500">Whether you are finding your first place near campus or welcoming students into yours, Boardmate brings the process together.</p>
+        <ScrollReveal className="relative flex min-h-screen items-center overflow-hidden px-5 py-16 sm:px-8 sm:py-24">
+          <img src="https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover opacity-20" />
+          <div className="absolute inset-0 bg-[#faf8f4]/90" />
+          <div className="relative mx-auto grid w-full max-w-[1600px] gap-10 lg:grid-cols-2 lg:items-center">
+          <div className="reveal-text relative min-h-[380px] overflow-hidden rounded-[30px] bg-[#d6e5df] sm:min-h-[470px]">
+            <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80" alt="A bright, welcoming shared living room" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover" />
+            <div className="absolute inset-x-4 bottom-4 rounded-2xl bg-white/90 p-4 backdrop-blur sm:inset-x-6 sm:bottom-6"><p className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[#ad5a39]"><CheckCircle2 size={14} /> Your student home, your way</p><p className="mt-1 font-serif text-xl">Comfort, community and campus—closer together.</p></div>
           </div>
-          <div className="mt-10 grid gap-5 md:grid-cols-2">
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-              <GraduationCap className="text-[#2b65a0]" size={26} />
-              <h3 className="mt-4 text-xl font-bold text-slate-900">For students starting a new chapter</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">Build your profile, discover available rooms, compare the details that matter and keep track of booking requests in one place.</p>
-              <Link to="/register" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#183b63]">Create a student account <ArrowRight size={16} /></Link>
-            </article>
-            <article className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8">
-              <Building2 className="text-amber-700" size={26} />
-              <h3 className="mt-4 text-xl font-bold text-slate-900">For owners with a place to share</h3>
-              <p className="mt-2 text-sm leading-6 text-slate-500">Register your property and rooms, manage booking requests and connect with students looking for a place to stay. Owner accounts are reviewed before access is enabled.</p>
-              <Link to="/owner/register" className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#183b63]">Register as an owner <ArrowRight size={16} /></Link>
-            </article>
+          <div className="lg:pl-8">
+            <p className="reveal-text text-xs font-bold uppercase tracking-[0.2em] text-[#ad5a39]">Made with students in mind</p>
+            <h2 className="reveal-text reveal-text-delay-1 mt-4 max-w-xl font-serif text-4xl leading-tight tracking-tight sm:text-5xl">Choose with clarity. Settle in with confidence.</h2>
+            <p className="reveal-text reveal-text-delay-2 mt-5 max-w-xl leading-7 text-[#77736e]">A new place is a big decision. BoardMate helps you explore available spaces around campus and keep track of the process—from finding a room to requesting a visit and managing your booking.</p>
+            <ul className="mt-7 grid gap-4 text-sm text-[#4c514d]">
+              <li className="flex gap-3"><BadgeCheck size={19} className="shrink-0 text-[#bd5b39]" /> Compare live availability, prices and room details</li>
+              <li className="flex gap-3"><BadgeCheck size={19} className="shrink-0 text-[#bd5b39]" /> Keep visit and booking updates in one place</li>
+              <li className="flex gap-3"><BadgeCheck size={19} className="shrink-0 text-[#bd5b39]" /> See reviews from students who completed a stay</li>
+            </ul>
+            <Link to="/student/search" className="mt-8 inline-flex items-center gap-2 text-sm font-bold text-[#a95636] hover:text-[#793b25]">Explore available boardings <ArrowRight size={17} /></Link>
+          </div>
           </div>
         </ScrollReveal>
-        <ScrollReveal className="px-5 pb-16 sm:px-8 sm:pb-20">
-          <div className="mx-auto max-w-7xl rounded-3xl bg-[#183b63] px-6 py-10 text-center text-white sm:px-12 sm:py-14">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-blue-200">Your campus life starts somewhere</p>
-            <h2 className="mx-auto mt-3 max-w-2xl text-3xl font-bold tracking-tight sm:text-4xl">Ready to find a place that feels like yours?</h2>
-            <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-blue-100 sm:text-base">Join Boardmate and take the first step towards a more comfortable university journey.</p>
-            <Link to="/register" className="mt-7 inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-[#183b63] transition hover:bg-blue-50 focus:outline-none focus:ring-4 focus:ring-blue-200">Start your search <ArrowRight size={17} /></Link>
+        <ScrollReveal className="relative flex min-h-screen items-center overflow-hidden bg-[#f7f1e8] px-5 py-16 text-[#242323] sm:px-8 sm:py-24">
+          <img src="https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-y-0 right-0 h-full w-full object-cover opacity-15 sm:opacity-30 lg:w-[58%] lg:opacity-80" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#f7f1e8] via-[#f7f1e8]/90 to-[#f7f1e8]/40 lg:via-[#f7f1e8]/85 lg:to-transparent" />
+          <div className="relative mx-auto grid min-h-[75svh] w-full max-w-[1600px] items-center overflow-hidden md:grid-cols-[1.1fr_0.9fr]">
+            <div className="reveal-text p-7 sm:p-12 lg:p-14"><p className="reveal-text text-xs font-bold uppercase tracking-[0.2em] text-[#ad5a39]">For boarding owners</p><h2 className="reveal-text reveal-text-delay-1 mt-4 max-w-xl font-serif text-4xl leading-tight sm:text-5xl">Have a space for students?</h2><p className="reveal-text reveal-text-delay-2 mt-5 max-w-lg leading-7 text-[#6c6259]">Connect your boarding with students searching around campus. Submit your details and listing for administrator review before they go live.</p><Link to="/owner/register" className="reveal-text reveal-text-delay-3 mt-8 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#c85d3b] px-6 text-sm font-bold text-white transition hover:bg-[#a9472a]">List your boarding <ArrowRight size={17} /></Link></div>
+            <div className="reveal-text relative hidden min-h-[260px] md:block"><img src="https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=80" alt="Thoughtfully arranged shared accommodation" loading="lazy" className="cinematic-image absolute inset-0 size-full rounded-[24px] object-cover opacity-90" /><div className="absolute inset-0 rounded-[24px] bg-gradient-to-r from-[#f7f1e8]/20 to-transparent" /></div>
+          </div>
+        </ScrollReveal>
+        <ScrollReveal className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-16 sm:px-8 sm:py-24">
+          <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover" />
+          <div className="absolute inset-0 bg-[#3d2c20]/40" />
+          <div className="reveal-text relative mx-auto w-full max-w-[1200px] rounded-[24px] border border-white/75 bg-white/95 px-6 py-12 text-center shadow-2xl backdrop-blur-sm sm:px-12 sm:py-16">
+            <p className="reveal-text text-xs font-bold uppercase tracking-[0.2em] text-[#ad5a39]">Start where you are</p><h2 className="reveal-text reveal-text-delay-1 mx-auto mt-4 max-w-2xl font-serif text-4xl leading-tight tracking-tight sm:text-5xl">Your next chapter is closer than you think.</h2>            <p className="reveal-text reveal-text-delay-2 mx-auto mt-4 max-w-xl leading-7 text-[#77736e]">Discover comfortable student accommodation near your university or campus.</p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3"><Link to="/register" className={`${primaryButtonClass} px-6`}>Create student account <ArrowRight size={16} /></Link><Link to="/owner/register" className={`${secondaryButtonClass} px-6`}>I have a boarding</Link></div>
           </div>
         </ScrollReveal>
       </main>
-      <footer className="border-t border-slate-100 py-6 text-center text-xs text-slate-500">
-        <p>© {new Date().getFullYear()} Boardmate</p>
+      <footer className="border-t border-[#eee8df] bg-[#f5f0e9] px-5 py-8 sm:px-8">
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div><Brand /><p className="mt-2 text-xs text-[#77736e]">A better way to find your place near campus.</p></div>
+          <nav className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#5b5650]" aria-label="Footer navigation"><Link to="/student/search" className="hover:text-[#a95636]">Explore boardings</Link><a href="#how-it-works" className="hover:text-[#a95636]">How it works</a><Link to="/owner/register" className="hover:text-[#a95636]">List your boarding</Link><Link to="/login" className="hover:text-[#a95636]">Sign in</Link></nav>
+          <p className="text-xs text-[#77736e]">© BoardMate</p>
+        </div>
       </footer>
     </div>
   )
@@ -211,8 +271,8 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
         {owner && <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Owner registrations are reviewed by an administrator. You can check your approval status after registration.</p>}
         <button className={`${primaryButtonClass} mt-1 w-full`} disabled={busy}>{busy ? 'Creating account…' : owner ? 'Submit registration request' : 'Create account'}</button>
       </form>
-      <p className="mt-5 text-center text-sm text-slate-500">Already have an account? <Link to={owner ? '/owner/login' : '/login'} className="font-semibold text-[#183b63] hover:underline">Sign in</Link></p>
-      {!owner && <p className="mt-3 text-center text-sm text-slate-500">Are you a boarding owner? <Link to="/owner/register" className="font-semibold text-[#183b63] hover:underline">Register here</Link></p>}
+      <p className="mt-5 text-center text-sm text-slate-500">Already have an account? <Link to={owner ? '/owner/login' : '/login'} className="font-semibold text-[#a95636] hover:underline">Sign in</Link></p>
+      {!owner && <p className="mt-3 text-center text-sm text-slate-500">Are you a boarding owner? <Link to="/owner/register" className="font-semibold text-[#a95636] hover:underline">Register here</Link></p>}
     </AuthCard>
   )
 }
@@ -277,13 +337,13 @@ export function LoginPage({ admin = false, owner = false }: { admin?: boolean; o
         {error && <Alert>{error}</Alert>}
         <Field name="email" label="Email address" type="email" autoComplete="email" required error={emailError} onChange={() => setEmailError('')} />
         <Field name="password" label="Password" type="password" autoComplete="current-password" required error={passwordError} onChange={() => setPasswordError('')} />
-        {!admin && <div className="text-right"><Link to="/forgot-password" className="text-sm font-semibold text-[#183b63] hover:underline">Forgot password?</Link></div>}
+        {!admin && <div className="text-right"><Link to="/forgot-password" className="text-sm font-semibold text-[#a95636] hover:underline">Forgot password?</Link></div>}
         <button className={`${primaryButtonClass} w-full`} disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
       {!admin && (
         <div className="mt-5 text-center text-sm text-slate-500">
-          {owner ? <>Not registered as an owner? <Link to="/owner/register" className="font-semibold text-[#183b63] hover:underline">Create an owner account</Link></> : <>New to Boardmate? <Link to="/register" className="font-semibold text-[#183b63] hover:underline">Create an account</Link></>}
-          <p className="mt-3">{owner ? <Link to="/login" className="font-semibold text-[#183b63] hover:underline">Student sign in</Link> : <Link to="/owner/login" className="font-semibold text-[#183b63] hover:underline">Boarding owner sign in</Link>}</p>
+          {owner ? <>Not registered as an owner? <Link to="/owner/register" className="font-semibold text-[#a95636] hover:underline">Create an owner account</Link></> : <>New to Boardmate? <Link to="/register" className="font-semibold text-[#a95636] hover:underline">Create an account</Link></>}
+          <p className="mt-3">{owner ? <Link to="/login" className="font-semibold text-[#a95636] hover:underline">Student sign in</Link> : <Link to="/owner/login" className="font-semibold text-[#a95636] hover:underline">Boarding owner sign in</Link>}</p>
         </div>
       )}
       {admin && <p className="mt-5 text-center text-xs text-slate-500">Administrator accounts cannot be created from this page.</p>}
@@ -321,7 +381,7 @@ export function ForgotPasswordPage() {
         <Field label="Email address" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required />
         <button className={`${primaryButtonClass} w-full`} disabled={busy}>{busy ? 'Sending link…' : 'Send reset link'}</button>
       </form>
-      <p className="mt-5 text-center text-sm"><Link to="/login" className="font-semibold text-[#183b63] hover:underline">Back to sign in</Link></p>
+      <p className="mt-5 text-center text-sm"><Link to="/login" className="font-semibold text-[#a95636] hover:underline">Back to sign in</Link></p>
     </AuthCard>
   )
 }

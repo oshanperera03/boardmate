@@ -93,7 +93,7 @@ export function BookingCommissionApprovalsPage() {
                   <article key={request.booking.id} className="rounded-xl border border-slate-200 bg-white p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-xs font-semibold text-blue-700">{request.propertyName}</p>
+                        <p className="text-xs font-semibold text-[#a95636]">{request.propertyName}</p>
                         <h3 className="mt-1 text-lg font-bold text-slate-900">{request.roomName}</h3>
                         <p className="mt-1 text-sm text-slate-500">{request.studentName}{request.studentEmail ? ` · ${request.studentEmail}` : ''}</p>
                       </div>
@@ -107,7 +107,7 @@ export function BookingCommissionApprovalsPage() {
                     {request.proofUrl ? (
                       <a href={request.proofUrl} target="_blank" rel="noreferrer" className="mt-4 inline-block">
                         <img src={request.proofUrl} alt={`Payment proof for ${request.studentName}`} className="max-h-80 rounded-lg border border-slate-200 object-contain" />
-                        <span className="mt-2 block text-sm font-semibold text-[#183b63]">Open full payment slip</span>
+                        <span className="mt-2 block text-sm font-semibold text-[#a95636]">Open full payment slip</span>
                       </a>
                     ) : (
                       <div className="mt-4"><Alert>The payment slip is unavailable.</Alert></div>
@@ -162,7 +162,7 @@ export function BookingCommissionApprovalsPage() {
                         </p>
                       )}
                       {payment.proofUrl ? (
-                        <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#183b63]">
+                        <a href={payment.proofUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#a95636]">
                           View payment slip
                         </a>
                       ) : (

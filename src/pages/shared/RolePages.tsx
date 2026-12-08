@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ScrollReveal } from '../../components/animations/ScrollReveal'
 import { PageTitle, Alert, Field, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
 import { campusOptions } from '../../constants/campuses'
 import { useAuth } from '../../contexts/AuthContext'
@@ -142,30 +143,73 @@ function restorePropertyDraft(ownerId: string): { form: typeof initialForm; noti
 export function StudentDashboard() {
   const { profile } = useAuth()
   return (
-    <>
-      <PageTitle eyebrow="Student workspace" title={`Welcome, ${profile?.fullName.split(' ')[0] || 'there'}!`} description="Discover approved boarding properties and rooms with available spaces." />
-      <section className="overflow-hidden rounded-2xl border border-blue-100 bg-white">
-        <div className="grid gap-8 p-6 sm:p-9 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
+    <div className="space-y-7">
+      <ScrollReveal className="relative isolate overflow-hidden rounded-[28px] bg-[#f7f1e8] text-[#242323] shadow-[0_16px_45px_rgba(62,48,37,0.08)]">
+        <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1800&q=85" alt="" loading="lazy" className="cinematic-image absolute inset-y-0 right-0 h-full w-full object-cover opacity-25 sm:opacity-40 lg:w-[56%] lg:opacity-100" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#f7f1e8] via-[#f7f1e8]/90 to-[#f7f1e8]/45 lg:via-[#f7f1e8]/85 lg:to-transparent" />
+        <div className="relative px-6 py-9 sm:px-10 sm:py-12 lg:py-16">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-[#183b63]"><Sparkles size={14} /> Verified listings</span>
-            <h2 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Find a place that fits your student life.</h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-500">Search by campus, budget, room type, gender policy, facilities and availability.</p>
-            <div className="mt-5 flex flex-wrap gap-3">
-              <Link to="/student/search" className={primaryButtonClass}>Find accommodation <ArrowRight size={16} /></Link>
-            </div>
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-            <div className="flex items-center gap-3 rounded-xl bg-[#f7f9fc] p-4"><span className="grid size-10 place-items-center rounded-lg bg-white text-[#2b65a0]"><BadgeCheck size={19} /></span><div><p className="text-sm font-semibold text-slate-800">Account verified</p><p className="text-xs text-slate-500">Your email is confirmed</p></div></div>
-            <div className="flex items-center gap-3 rounded-xl bg-[#f7f9fc] p-4"><span className="grid size-10 place-items-center rounded-lg bg-white text-[#2b65a0]"><BookOpen size={19} /></span><div><p className="text-sm font-semibold text-slate-800">Profile ready</p><p className="text-xs text-slate-500">Update details any time</p></div></div>
+            <p className="reveal-text text-xs font-bold uppercase tracking-[0.2em] text-[#ad5a39]">Student workspace</p>
+            <h1 className="reveal-text reveal-text-delay-1 mt-3 max-w-2xl font-serif text-4xl leading-tight tracking-tight sm:text-5xl">Welcome, {profile?.fullName.split(' ')[0] || 'there'}.</h1>
+            <p className="reveal-text reveal-text-delay-2 mt-4 max-w-xl text-sm leading-7 text-[#6c6259] sm:text-base">Find a place that fits your student life. Compare approved boardings by campus, monthly budget, room type and facilities.</p>
+            <Link to="/student/search" className="reveal-text reveal-text-delay-3 mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-[#c85d3b] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#a9472a]">Find accommodation <ArrowRight size={16} /></Link>
           </div>
         </div>
-      </section>
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-800">Keep your details up to date</p><p className="mt-1 text-sm leading-6 text-slate-500">Your contact information helps us keep your account accurate.</p><Link to="/student/settings" className="mt-3 inline-block text-sm font-semibold text-[#183b63]">Edit profile →</Link></div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-800">My bookings</p><p className="mt-1 text-sm leading-6 text-slate-500">View your request status, cancellations and owner decisions.</p><Link to="/student/bookings" className="mt-3 inline-block text-sm font-semibold text-[#183b63]">Open bookings →</Link></div>
-        <div className="rounded-xl border border-slate-200 bg-white p-5"><p className="text-sm font-semibold text-slate-800">Account security</p><p className="mt-1 text-sm leading-6 text-slate-500">Manage your sign-in and password settings.</p><Link to="/student/settings" className="mt-3 inline-block text-sm font-semibold text-[#183b63]">Account settings →</Link></div>
+      </ScrollReveal>
+
+      <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <ScrollReveal className="rounded-[26px] border border-[#e7e5df] bg-white p-6 shadow-[0_8px_30px_rgba(27,39,35,0.04)] sm:p-8">
+          <div className="reveal-text flex items-start gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-[#fff0e6] text-[#bd5b39]"><Building2 size={21} /></span>
+            <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#ad5a39]">A better way to compare</p><h2 className="mt-1 font-serif text-2xl text-[#242323]">Know what matters before you visit.</h2></div>
+          </div>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2">
+            {[
+              ['Location', 'Check distance and nearby campuses before choosing a property.'],
+              ['Monthly cost', 'Compare prices and understand the room arrangement.'],
+              ['Facilities', 'Look for essentials like Wi-Fi, meals, laundry and security.'],
+              ['Reviews', 'Use feedback from students who have completed a stay.'],
+            ].map(([title, description], index) => (
+              <li key={title} className={`reveal-text reveal-text-delay-${index % 3 + 1} border-l-2 border-[#d99a7c] pl-4`}>
+                <h3 className="text-sm font-semibold text-[#242323]">{title}</h3>
+                <p className="mt-1 text-sm leading-6 text-[#77736e]">{description}</p>
+              </li>
+            ))}
+          </ul>
+        </ScrollReveal>
+        <ScrollReveal className="rounded-[26px] bg-[#f7f1e8] p-6 sm:p-8">
+          <p className="reveal-text text-xs font-bold uppercase tracking-[0.16em] text-[#ad5a39]">Your next steps</p>
+          <h2 className="reveal-text reveal-text-delay-1 mt-2 font-serif text-2xl text-[#242323]">From search to move-in.</h2>
+          <ol className="mt-6 grid gap-5">
+            {[
+              ['01', 'Explore', 'Filter approved rooms near your campus.'],
+              ['02', 'Arrange a visit', 'Send a request and track the owner’s response.'],
+              ['03', 'Book with confidence', 'Review the room in person, then follow your booking in BoardMate.'],
+            ].map(([number, title, description], index) => (
+              <li key={number} className={`reveal-text reveal-text-delay-${index + 1} flex gap-3`}>
+                <span className="font-serif text-2xl text-[#c85d3b]">{number}</span>
+                <div><h3 className="text-sm font-semibold text-[#242323]">{title}</h3><p className="mt-1 text-sm leading-6 text-[#77736e]">{description}</p></div>
+              </li>
+            ))}
+          </ol>
+        </ScrollReveal>
       </div>
-    </>
+
+      <ScrollReveal className="grid gap-3 sm:grid-cols-3">
+        {[
+          { to: '/student/bookings', icon: BookOpen, title: 'My bookings', text: 'Follow visit requests, booking decisions and cancellations.' },
+          { to: '/student/credits', icon: Sparkles, title: 'Booking credits', text: 'Check your available credits and review redemption activity.' },
+          { to: '/student/settings', icon: BadgeCheck, title: 'Your account', text: 'Keep your contact details and sign-in information current.' },
+        ].map(({ to, icon: Icon, title, text }, index) => (
+          <Link key={to} to={to} className={`reveal-text reveal-text-delay-${index + 1} group rounded-[22px] border border-[#eee4d8] bg-white p-5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(62,48,37,0.09)]`}>
+            <span className="grid size-11 place-items-center rounded-2xl bg-[#fff0e6] text-[#bd5b39] transition group-hover:bg-[#242323] group-hover:text-white"><Icon size={20} /></span>
+            <h2 className="mt-4 font-serif text-xl text-[#242323]">{title}</h2>
+            <p className="mt-1 text-sm leading-6 text-[#77736e]">{text}</p>
+            <span className="mt-4 inline-flex items-center gap-1 text-sm font-semibold text-[#ad5a39]">Open {title.toLowerCase()} <ArrowRight size={15} /></span>
+          </Link>
+        ))}
+      </ScrollReveal>
+    </div>
   )
 }
 
@@ -357,7 +401,7 @@ export function StudentSettingsPage() {
       <PageTitle eyebrow="Student workspace" title="Settings" description="Manage your profile information and account security." />
       <div className="grid max-w-4xl gap-5">
         <section className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:p-7">
-          <div className="grid size-16 place-items-center rounded-full bg-blue-50 text-2xl font-bold text-[#183b63]">
+          <div className="grid size-16 place-items-center rounded-full bg-[#fff0e6] text-2xl font-bold text-[#a95636]">
             {profile?.fullName.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0 flex-1">
@@ -380,7 +424,7 @@ export function StudentSettingsPage() {
         </section>
         <section className="max-w-4xl divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-5 sm:px-7">
           <div className="flex flex-wrap items-center justify-between gap-4 py-5">
-            <div className="flex items-start gap-3"><span className="grid size-10 place-items-center rounded-lg bg-blue-50 text-[#2b65a0]"><Mail size={18} /></span><div><p className="text-sm font-semibold text-slate-800">Email address</p><p className="mt-1 text-sm text-slate-500">{profile?.email}</p></div></div>
+            <div className="flex items-start gap-3"><span className="grid size-10 place-items-center rounded-lg bg-[#fff0e6] text-[#a95636]"><Mail size={18} /></span><div><p className="text-sm font-semibold text-slate-800">Email address</p><p className="mt-1 text-sm text-slate-500">{profile?.email}</p></div></div>
             <StatusPill tone="green">Verified</StatusPill>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-4 py-5">
@@ -417,82 +461,72 @@ export function OwnerDashboard() {
   }, [profile?.approvalStatus, profile?.uid])
 
   return (
-    <>
-      <PageTitle
-        eyebrow="Boarding owner workspace"
-        title={`Welcome, ${profile?.fullName.split(' ')[0] || 'there'}`}
-        description={isPending ? 'Explore your owner dashboard while your account is being reviewed.' : 'Manage your property listings and keep track of submissions and approvals.'}
-        action={<StatusPill tone={isPending ? 'amber' : 'green'}>{isPending ? 'Pending review' : 'Approved'}</StatusPill>}
-      />
+    <div className="space-y-6">
+      <ScrollReveal className="relative isolate overflow-hidden rounded-[28px] bg-[#f7f1e8] text-[#242323] shadow-[0_16px_45px_rgba(62,48,37,0.08)]">
+        <img src="https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1800&q=85" alt="" loading="lazy" className="cinematic-image absolute inset-y-0 right-0 h-full w-full object-cover opacity-20 sm:opacity-40 lg:w-[56%] lg:opacity-100" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#f7f1e8] via-[#f7f1e8]/90 to-[#f7f1e8]/45 lg:via-[#f7f1e8]/85 lg:to-transparent" />
+        <div className="relative flex flex-wrap items-start justify-between gap-6 p-6 sm:p-9 lg:p-11">
+          <div className="max-w-2xl">
+            <p className="reveal-text text-xs font-bold uppercase tracking-[0.2em] text-[#ad5a39]">Boarding owner workspace</p>
+            <h1 className="reveal-text reveal-text-delay-1 mt-3 font-serif text-4xl leading-tight tracking-tight sm:text-5xl">Welcome, {profile?.fullName.split(' ')[0] || 'there'}.</h1>
+            <p className="reveal-text reveal-text-delay-2 mt-4 text-sm leading-7 text-[#6c6259] sm:text-base">{isPending ? 'Explore your owner dashboard while your account is being reviewed.' : 'Manage your properties, rooms and student bookings from one place.'}</p>
+            <div className="reveal-text reveal-text-delay-3 mt-6 flex flex-wrap gap-3">
+              <Link to="/owner/properties" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#c85d3b] px-5 text-sm font-semibold text-white transition hover:bg-[#a9472a]">Manage properties <ArrowRight size={16} /></Link>
+              <Link to="/owner/rooms" className="inline-flex min-h-11 items-center rounded-full border border-[#dfd2c4] bg-white/80 px-5 text-sm font-semibold text-[#39332e] transition hover:bg-white">Manage rooms</Link>
+            </div>
+          </div>
+          <div className="reveal-text rounded-full border border-[#eadfd3] bg-white/80 px-4 py-2 backdrop-blur"><StatusPill tone={isPending ? 'amber' : 'green'}>{isPending ? 'Pending review' : 'Approved'}</StatusPill></div>
+        </div>
+      </ScrollReveal>
       {isPending && (
+        <div className="reveal-text">
         <Alert type="info">
           {approvalNotice
             ? 'Your account is not verified yet. Your request is under review, and you can use owner features after approval.'
             : 'Your account is under review. You can explore all owner features; actions will be enabled after an administrator approves your account.'}
         </Alert>
+        </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-500">Total properties</p>
-          <p className="mt-3 text-3xl font-bold text-slate-900">{stats.total}</p>
+      <ScrollReveal className="rounded-[26px] border border-[#eee4d8] bg-white p-5 shadow-[0_8px_30px_rgba(62,48,37,0.04)] sm:p-7">
+        <div className="reveal-text flex flex-wrap items-center justify-between gap-3 border-b border-[#eee8df] pb-4">
+          <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#ad5a39]">At a glance</p><h2 className="mt-1 font-serif text-2xl text-[#242323]">Your portfolio</h2></div>
+          <Link to="/owner/properties" className="text-sm font-semibold text-[#ad5a39]">View properties <ArrowRight size={15} className="ml-1 inline" /></Link>
         </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-500">Pending</p>
-          <p className="mt-3 text-3xl font-bold text-amber-600">{stats.pending}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-500">Approved</p>
-          <p className="mt-3 text-3xl font-bold text-emerald-600">{stats.approved}</p>
-        </div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-500">Rejected</p>
-          <p className="mt-3 text-3xl font-bold text-rose-600">{stats.rejected}</p>
-        </div>
-      </div>
-
-      <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-bold text-slate-900">Room management</h2><p className="mt-1 text-sm text-slate-500">Track room capacity and availability across your properties.</p></div>
-          <Link to="/owner/rooms" className={secondaryButtonClass}>Manage rooms</Link>
-        </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl bg-slate-50 p-4"><p className="text-xs text-slate-500">Total rooms</p><p className="mt-2 text-2xl font-bold text-slate-900">{roomStats.total}</p></div>
-          <div className="rounded-xl bg-emerald-50 p-4"><p className="text-xs text-emerald-700">Available</p><p className="mt-2 text-2xl font-bold text-emerald-700">{roomStats.available}</p></div>
-          <div className="rounded-xl bg-rose-50 p-4"><p className="text-xs text-rose-700">Occupied</p><p className="mt-2 text-2xl font-bold text-rose-700">{roomStats.occupied}</p></div>
-          <div className="rounded-xl bg-slate-100 p-4"><p className="text-xs text-slate-600">Temporarily unavailable</p><p className="mt-2 text-2xl font-bold text-slate-700">{roomStats.temporarilyUnavailable}</p></div>
-        </div>
-      </section>
-
-      <section className="mt-6 rounded-2xl border border-blue-100 bg-white p-6 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-bold text-slate-900">Booking management</h2><p className="mt-1 text-sm text-slate-500">Review student requests, accept or reject bookings, and complete confirmed stays.</p></div>
-          <Link to="/owner/bookings" className={secondaryButtonClass}>Open bookings</Link>
-        </div>
-      </section>
-
-      <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-violet-100 bg-white p-6 sm:p-7">
-        <div className="flex items-start gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-violet-50 text-violet-700"><Sparkles size={19} /></span>
-          <div><h2 className="font-bold text-slate-900">Get your room seen first</h2><p className="mt-1 text-sm text-slate-500">Upgrade a room to Pro for LKR 200 and feature it in student search for 7 days.</p></div>
-        </div>
-        <Link to="/owner/featured" className={primaryButtonClass}>View Pro upgrade</Link>
-      </section>
-
-      <div className={`mt-6 rounded-2xl border bg-white p-6 sm:p-9 ${isPending ? 'border-amber-100' : 'border-emerald-100'}`}>
-        <div className="flex max-w-2xl items-start gap-4">
-          <span className={`grid size-12 shrink-0 place-items-center rounded-xl ${isPending ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700'}`}>{isPending ? <Clock3 size={24} /> : <BadgeCheck size={24} />}</span>
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">{isPending ? 'Your account is awaiting approval' : 'Your account is approved'}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">{isPending ? 'All owner tools are shown on this dashboard. Creating or managing boarding properties and rooms will be available once your account is verified.' : 'You can now register boarding properties, review submissions, and manage your active listings.'}</p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Link className={primaryButtonClass} to="/owner/properties">Manage properties <ArrowRight size={16} /></Link>
-              <Link className={secondaryButtonClass} to="/owner/rooms">Manage rooms</Link>
-            </div>
+        <div className="mt-5 grid gap-6 md:grid-cols-2">
+          <div className="reveal-text reveal-text-delay-1">
+            <h3 className="font-serif text-lg text-[#242323]">Properties</h3>
+            <dl className="mt-2 divide-y divide-[#f1ece5]">
+              {[['Total', stats.total], ['Pending review', stats.pending], ['Approved', stats.approved], ['Needs attention', stats.rejected]].map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-3 py-2.5 text-sm"><dt className="text-[#77736e]">{label}</dt><dd className="font-semibold text-[#a95636]">{value}</dd></div>
+              ))}
+            </dl>
+          </div>
+          <div className="reveal-text reveal-text-delay-2">
+            <h3 className="font-serif text-lg text-[#242323]">Rooms</h3>
+            <dl className="mt-2 divide-y divide-[#f1ece5]">
+              {[['Total rooms', roomStats.total], ['Available', roomStats.available], ['Occupied', roomStats.occupied], ['Temporarily unavailable', roomStats.temporarilyUnavailable]].map(([label, value]) => (
+                <div key={label} className="flex items-center justify-between gap-3 py-2.5 text-sm"><dt className="text-[#77736e]">{label}</dt><dd className="font-semibold text-[#a95636]">{value}</dd></div>
+              ))}
+            </dl>
           </div>
         </div>
-      </div>
-    </>
+      </ScrollReveal>
+
+      <ScrollReveal className="grid gap-4 lg:grid-cols-2">
+        <Link to="/owner/bookings" className="reveal-text group flex items-center justify-between gap-4 rounded-[24px] border border-[#eee4d8] bg-white p-5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(62,48,37,0.09)] sm:p-6">
+          <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#ad5a39]">Stay organized</p><h2 className="mt-1 font-serif text-2xl text-[#242323]">Booking management</h2><p className="mt-2 text-sm leading-6 text-[#77736e]">Review student requests, update decisions and complete confirmed stays.</p></div>
+          <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[#fff0e6] text-[#bd5b39] transition group-hover:bg-[#242323] group-hover:text-white"><ArrowRight size={19} /></span>
+        </Link>
+        <div className="reveal-text reveal-text-delay-1 flex flex-wrap items-center justify-between gap-4 rounded-[24px] bg-[#f7f1e8] p-5 text-[#242323] sm:p-6">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#fff0e6] text-[#bd5b39]"><Sparkles size={19} /></span>
+            <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-[#ad5a39]">For boarding owners</p><h2 className="mt-1 font-serif text-2xl">Get your rooms seen.</h2><p className="mt-2 text-sm leading-6 text-[#6c6259]">Feature a room in student search with a Pro upgrade.</p></div>
+          </div>
+          <Link to="/owner/featured" className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full bg-[#242323] px-4 text-sm font-bold text-white transition hover:bg-[#48433e]">View Pro <ArrowRight size={15} /></Link>
+        </div>
+      </ScrollReveal>
+    </div>
   )
 }
 
@@ -673,8 +707,8 @@ export function OwnerPropertyFormPage() {
                 {propertyTypeOptions.map((type) => {
                   const selected = form.propertyType === type.value
                   return (
-                    <label key={type.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${selected ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-100'}`}>
-                      <input type="radio" name="propertyType" value={type.value} checked={selected} onChange={() => updateField('propertyType', type.value)} className="size-4 accent-[#183b63]" />
+                    <label key={type.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${selected ? 'border-[#ead1bf] bg-[#fff0e6] text-[#a95636]' : 'border-[#e8e1d8] bg-white text-slate-700 hover:border-[#e6c6b3]'}`}>
+                      <input type="radio" name="propertyType" value={type.value} checked={selected} onChange={() => updateField('propertyType', type.value)} className="size-4 accent-[#c85d3b]" />
                       <span>{type.label}</span>
                     </label>
                   )
@@ -697,7 +731,7 @@ export function OwnerPropertyFormPage() {
                     ...previous,
                     campusRanges: [...previous.campusRanges, { campus: '', distanceRange: '' }],
                   }))}
-                  className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-[#183b63] transition hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:py-2 sm:text-sm"
+                  className="shrink-0 rounded-lg border border-[#e8e1d8] px-2.5 py-1.5 text-xs font-semibold text-[#a95636] transition hover:bg-[#fff8f1] disabled:cursor-not-allowed disabled:opacity-50 sm:px-3 sm:py-2 sm:text-sm"
                 >
                   Add campus
                 </button>
@@ -713,7 +747,7 @@ export function OwnerPropertyFormPage() {
                         value={range.campus}
                         onChange={(event) => updateCampusRange(index, 'campus', event.target.value)}
                         required
-                        className="h-11 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                        className="h-11 min-w-0 flex-1 rounded-lg border border-[#e8e1d8] bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15"
                       >
                         <option value="">Select campus</option>
                         {campusOptions.map((campus) => (
@@ -753,7 +787,7 @@ export function OwnerPropertyFormPage() {
                       value={range.distanceRange}
                       onChange={(event) => updateCampusRange(index, 'distanceRange', event.target.value)}
                       required
-                      className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                      className="h-11 w-full rounded-lg border border-[#e8e1d8] bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15"
                     >
                       <option value="">Select distance range</option>
                       {campusDistanceRangeOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -780,8 +814,8 @@ export function OwnerPropertyFormPage() {
               <label className="text-sm font-semibold text-slate-700">Gender policy</label>
               <div className="grid gap-3 sm:grid-cols-3">
                 {genderOptions.map((option) => (
-                  <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${form.genderPolicy === option.value ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-100'}`}>
-                    <input type="radio" name="genderPolicy" value={option.value} checked={form.genderPolicy === option.value} onChange={() => updateField('genderPolicy', option.value)} className="size-4 accent-[#183b63]" />
+                  <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${form.genderPolicy === option.value ? 'border-[#ead1bf] bg-[#fff0e6] text-[#a95636]' : 'border-[#e8e1d8] bg-white text-slate-700 hover:border-[#e6c6b3]'}`}>
+                    <input type="radio" name="genderPolicy" value={option.value} checked={form.genderPolicy === option.value} onChange={() => updateField('genderPolicy', option.value)} className="size-4 accent-[#c85d3b]" />
                     <span>{option.label}</span>
                   </label>
                 ))}
@@ -793,8 +827,8 @@ export function OwnerPropertyFormPage() {
                 {roomArrangementOptions.map((option) => {
                   const selected = form.roomArrangement === option.value
                   return (
-                    <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${selected ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-100'}`}>
-                      <input type="radio" name="roomArrangement" value={option.value} checked={selected} onChange={() => updateField('roomArrangement', option.value)} className="size-4 accent-[#183b63]" />
+                    <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${selected ? 'border-[#ead1bf] bg-[#fff0e6] text-[#a95636]' : 'border-[#e8e1d8] bg-white text-slate-700 hover:border-[#e6c6b3]'}`}>
+                      <input type="radio" name="roomArrangement" value={option.value} checked={selected} onChange={() => updateField('roomArrangement', option.value)} className="size-4 accent-[#c85d3b]" />
                       <span>{option.label}</span>
                     </label>
                   )
@@ -814,13 +848,13 @@ export function OwnerPropertyFormPage() {
             {facilityOptions.map((facility) => {
               const selected = form.facilities.includes(facility.value)
               return (
-                <label key={facility.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${selected ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 bg-white text-slate-700 hover:border-blue-100'}`}>
+                <label key={facility.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition ${selected ? 'border-[#ead1bf] bg-[#fff0e6] text-[#a95636]' : 'border-[#e8e1d8] bg-white text-slate-700 hover:border-[#e6c6b3]'}`}>
                   <input type="checkbox" checked={selected} onChange={() => {
                     const next = selected
                       ? form.facilities.filter((item) => item !== facility.value)
                       : [...form.facilities, facility.value]
                     updateField('facilities', next)
-                  }} className="size-4 rounded accent-[#183b63]" />
+                  }} className="size-4 rounded accent-[#c85d3b]" />
                   <span>{facility.label}</span>
                 </label>
               )
@@ -847,7 +881,7 @@ export function OwnerPropertyFormPage() {
                   }
                   event.currentTarget.value = ''
                 }}
-                className="mt-3 block w-full rounded-lg border border-dashed border-slate-300 bg-slate-50 p-3 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#183b63]"
+                className="mt-3 block w-full rounded-lg border border-dashed border-[#ddd2c6] bg-[#faf7f2] p-3 text-sm text-slate-600 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-2 file:text-sm file:font-semibold file:text-[#a95636]"
               />
             </div>
             {selectedImages.length > 0 && (
@@ -898,7 +932,7 @@ export function OwnerPropertyFormPage() {
             {errors.whatsapp && <p className="text-sm text-rose-600">{errors.whatsapp}</p>}
             <div className="grid gap-1.5">
               <label className="text-sm font-semibold text-slate-700">Preferred contact method</label>
-              <select value={form.preferredMethod} onChange={(event) => updateField('preferredMethod', event.target.value as PreferredContactMethod)} className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100">
+              <select value={form.preferredMethod} onChange={(event) => updateField('preferredMethod', event.target.value as PreferredContactMethod)} className="h-11 w-full rounded-lg border border-[#e8e1d8] bg-white px-3.5 text-sm text-slate-900 outline-none transition focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15">
                 <option value="phone">Phone</option>
                 <option value="whatsapp">WhatsApp</option>
                 <option value="either">Either</option>

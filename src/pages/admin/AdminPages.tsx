@@ -1,10 +1,17 @@
-import { useEffect, useState } from 'react'
-import { ArrowDownRight, ArrowUpRight, Building2, Check, Clock3, ShieldAlert, Sparkles, Users, X } from 'lucide-react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { Building2, Check, Clock3, ShieldAlert, Sparkles, Users, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
+import { ScrollReveal } from '../../components/animations/ScrollReveal'
 import { OwnerTable } from '../../components/admin/OwnerTable'
-import { Alert, Field, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
+import { Alert, Field, PageTitle, Spinner, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
-import { subscribeToNotifications } from '../../services/bookings/bookingService'
+import {
+  getPendingBookingCommissionProofSummaries,
+  getPendingCreditRedemptionSummaries,
+  subscribeToNotifications,
+  type PendingBookingCommissionProofSummaryResult,
+  type PendingCreditRedemptionSummaryResult,
+} from '../../services/bookings/bookingService'
 import { getPendingFeaturedProperties, getPendingLegacyFeaturedListings } from '../../services/featuredListings/featuredListingService'
 import { getPendingProperties, reviewProperty } from '../../services/properties/propertyService'
 import { getAllUsers, getOwner, getOwners, getPendingOwners, reviewOwner, suspendOwner } from '../../services/users/userService'
@@ -21,10 +28,10 @@ function ActivityList({ users }: { users: UserProfile[] }) {
   if (!users.length) return <p className="py-8 text-center text-sm text-slate-500">No registrations yet.</p>
   return (
     <ul className="divide-y divide-slate-100">
-      {users.slice(0, 6).map((user) => (
-        <li key={user.uid} className="flex items-center justify-between gap-4 py-3.5">
+      {users.slice(0, 6).map((user, index) => (
+        <li key={user.uid} className={`reveal-text reveal-text-delay-${index % 3 + 1} flex items-center justify-between gap-4 py-3.5`}>
           <div className="flex min-w-0 items-center gap-3">
-            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-blue-50 text-sm font-bold text-[#183b63]">{user.fullName.charAt(0).toUpperCase()}</span>
+            <span className="grid size-9 shrink-0 place-items-center rounded-full bg-[#fff0e6] text-sm font-bold text-[#a95636]">{user.fullName.charAt(0).toUpperCase()}</span>
             <div className="min-w-0"><p className="truncate text-sm font-semibold text-slate-800">{user.fullName}</p><p className="truncate text-xs capitalize text-slate-500">{user.role} · {user.email}</p></div>
           </div>
           <span className="shrink-0 text-xs text-slate-400">{getDate(user.createdAt)}</span>
@@ -34,11 +41,58 @@ function ActivityList({ users }: { users: UserProfile[] }) {
   )
 }
 
+function RequestQueuePanel({
+  title,
+  description,
+  to,
+  count,
+  loading,
+  loadingLabel,
+  emptyLabel,
+  children,
+}: {
+  title: string
+  description: string
+  to: string
+  count: number | null
+  loading: boolean
+  loadingLabel: string
+  emptyLabel: string
+  children: ReactNode
+}) {
+  return (
+    <ScrollReveal className="rounded-[24px] border border-[#e7e5df] bg-white px-5 shadow-[0_8px_30px_rgba(27,39,35,0.04)] sm:px-7">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-5">
+        <div>
+          <h2 className="font-serif text-xl text-[#202321]">{title}</h2>
+          <p className="mt-1 text-xs text-slate-500">{description}</p>
+        </div>
+        <Link to={to} className="text-sm font-semibold text-[#a95636]">Review all ({loading ? '…' : count ?? '—'}) →</Link>
+      </div>
+      {loading ? (
+        <p className="py-6 text-sm text-slate-500">{loadingLabel}…</p>
+      ) : count === null ? (
+        <p className="py-6 text-center text-sm text-slate-500">Could not load requests. See the alert above or open the review page.</p>
+      ) : count === 0 ? (
+        <p className="py-6 text-center text-sm text-slate-500">{emptyLabel}</p>
+      ) : (
+        <ul className="divide-y divide-slate-100">{children}</ul>
+      )}
+    </ScrollReveal>
+  )
+}
+
 export function AdminDashboard() {
   const { profile } = useAuth()
   const [users, setUsers] = useState<UserProfile[]>([])
   const [pendingProperties, setPendingProperties] = useState<PropertyDocument[]>([])
   const [propertyRequestsLoading, setPropertyRequestsLoading] = useState(true)
+  const [pendingOwnerApprovals, setPendingOwnerApprovals] = useState<UserProfile[] | null>(null)
+  const [ownerApprovalsLoading, setOwnerApprovalsLoading] = useState(true)
+  const [creditRedemptionSummary, setCreditRedemptionSummary] = useState<PendingCreditRedemptionSummaryResult | null>(null)
+  const [creditRedemptionsLoading, setCreditRedemptionsLoading] = useState(true)
+  const [bookingPaymentSummary, setBookingPaymentSummary] = useState<PendingBookingCommissionProofSummaryResult | null>(null)
+  const [bookingPaymentsLoading, setBookingPaymentsLoading] = useState(true)
   const [propertyPromotionCount, setPropertyPromotionCount] = useState(0)
   const [propertyPromotionLoading, setPropertyPromotionLoading] = useState(true)
   const [legacyPromotionCount, setLegacyPromotionCount] = useState(0)
@@ -60,6 +114,18 @@ export function AdminDashboard() {
       .then(setPendingProperties)
       .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setPropertyRequestsLoading(false))
+    getPendingOwners()
+      .then(setPendingOwnerApprovals)
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .finally(() => setOwnerApprovalsLoading(false))
+    getPendingCreditRedemptionSummaries()
+      .then(setCreditRedemptionSummary)
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .finally(() => setCreditRedemptionsLoading(false))
+    getPendingBookingCommissionProofSummaries()
+      .then(setBookingPaymentSummary)
+      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
+      .finally(() => setBookingPaymentsLoading(false))
   }, [])
 
   useEffect(() => {
@@ -85,58 +151,121 @@ export function AdminDashboard() {
   const approved = owners.filter((user) => user.approvalStatus === 'approved').length
   const rejected = owners.filter((user) => user.approvalStatus === 'rejected').length
   const stats = [
-    { label: 'Registered students', value: students, icon: Users, tone: 'bg-blue-50 text-blue-700', detail: 'Student accounts', to: '/admin/users' },
-    { label: 'Registered owners', value: owners.length, icon: Users, tone: 'bg-violet-50 text-violet-700', detail: 'All owner accounts', to: '/admin/users' },
-    { label: 'Pending approvals', value: pending, icon: Clock3, tone: 'bg-amber-50 text-amber-700', detail: 'Awaiting your review', to: '/admin/requests' },
-    { label: 'Approved owners', value: approved, icon: ArrowUpRight, tone: 'bg-emerald-50 text-emerald-700', detail: 'Approved accounts', to: '/admin/approved' },
-    { label: 'Rejected owners', value: rejected, icon: ArrowDownRight, tone: 'bg-rose-50 text-rose-700', detail: 'Not approved', to: '/admin/rejected' },
-    { label: 'Pending property requests', value: propertyRequestsLoading ? '…' : pendingProperties.length, icon: Building2, tone: 'bg-amber-50 text-amber-700', detail: 'Listings to review', to: '/admin/properties' },
-    { label: 'Pending property promotions', value: propertyPromotionLoading ? '…' : propertyPromotionCount, icon: Sparkles, tone: 'bg-violet-50 text-violet-700', detail: 'Payment proofs to review', to: '/admin/featured-listings' },
-    ...(legacyPromotionCount > 0 || legacyPromotionLoading ? [{ label: 'Pending legacy room promotions', value: legacyPromotionLoading ? '…' : legacyPromotionCount, icon: Sparkles, tone: 'bg-slate-50 text-slate-700', detail: 'Existing requests to review', to: '/admin/featured-listings' }] : []),
+    { label: 'Students', value: students, icon: Users, tone: 'bg-[#fff0e6] text-[#a95636]', detail: 'Registered accounts', to: '/admin/users' },
+    { label: 'Owner accounts', value: owners.length, icon: Users, tone: 'bg-[#f5ede4] text-[#514a44]', detail: `${approved} approved · ${pending} pending · ${rejected} rejected`, to: '/admin/users' },
+    { label: 'Property requests', value: propertyRequestsLoading ? '…' : pendingProperties.length, icon: Building2, tone: 'bg-amber-50 text-amber-700', detail: 'Awaiting review', to: '/admin/properties' },
+    { label: 'Promotions to review', value: propertyPromotionLoading || legacyPromotionLoading ? '…' : propertyPromotionCount + legacyPromotionCount, icon: Sparkles, tone: 'bg-[#fff0e9] text-[#c85c35]', detail: 'Payment proofs', to: '/admin/featured-listings' },
   ]
 
   return (
     <>
-      <PageTitle eyebrow="Administrator workspace" title="Platform overview" description="Monitor registrations and review owner, property and promotion submissions." action={<div className="flex flex-wrap gap-2"><Link to="/admin/featured-listings" className={secondaryButtonClass}>Property promotions ({propertyPromotionLoading ? '…' : propertyPromotionCount})</Link><Link to="/admin/properties" className={secondaryButtonClass}>Property requests ({pendingProperties.length})</Link><Link to="/admin/requests" className={primaryButtonClass}>Review requests <Clock3 size={16} /></Link></div>} />
+      <ScrollReveal className="relative isolate overflow-hidden rounded-[28px] bg-[#f7f1e8] text-[#242323] shadow-[0_16px_45px_rgba(62,48,37,0.08)]">
+        <img src="https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1800&q=85" alt="" loading="lazy" className="cinematic-image absolute inset-y-0 right-0 h-full w-full object-cover opacity-20 sm:opacity-40 lg:w-[56%] lg:opacity-100" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#f7f1e8] via-[#f7f1e8]/90 to-[#f7f1e8]/45 lg:via-[#f7f1e8]/85 lg:to-transparent" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5 p-6 sm:p-8 lg:p-10">
+          <div className="max-w-2xl">
+            <p className="reveal-text text-xs font-bold uppercase tracking-[0.2em] text-[#ad5a39]">Administrator workspace</p>
+            <h1 className="reveal-text reveal-text-delay-1 mt-2 font-serif text-4xl tracking-tight sm:text-5xl">Platform overview</h1>
+            <p className="reveal-text reveal-text-delay-2 mt-3 text-sm leading-6 text-[#6c6259]">Review registrations, property submissions, payout requests and promotion proofs from one place.</p>
+          </div>
+          <div className="reveal-text reveal-text-delay-3 flex flex-wrap gap-2">
+            <Link to="/admin/requests" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#c85d3b] px-4 text-sm font-bold text-white transition hover:bg-[#a9472a]">Review owners <Clock3 size={15} /></Link>
+            <Link to="/admin/properties" className="inline-flex min-h-10 items-center rounded-full border border-[#dfd2c4] bg-white/80 px-4 text-sm font-semibold text-[#39332e] transition hover:bg-white">Properties</Link>
+            <Link to="/admin/featured-listings" className="inline-flex min-h-10 items-center rounded-full border border-[#dfd2c4] bg-white/80 px-4 text-sm font-semibold text-[#39332e] transition hover:bg-white">Promotions</Link>
+          </div>
+        </div>
+      </ScrollReveal>
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {stats.map(({ label, value, icon: Icon, tone, detail, to }) => (
-          <Link key={label} to={to} className="rounded-xl border border-slate-200 bg-white p-5 transition hover:border-blue-200 hover:shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-            <div className="flex items-start justify-between"><div className="grid size-10 place-items-center rounded-lg bg-slate-50"><Icon size={19} className="text-[#183b63]" /></div><span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${tone}`}>{detail}</span></div>
-            <p className="mt-5 text-3xl font-bold tracking-tight text-slate-900">{value}</p><p className="mt-1 text-sm font-medium text-slate-600">{label}</p>
+      <ScrollReveal className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {stats.map(({ label, value, icon: Icon, tone, detail, to }, index) => (
+          <Link key={label} to={to} className={`reveal-text reveal-text-delay-${index + 1} rounded-[22px] border border-[#eee4d8] bg-white p-4 transition duration-300 hover:-translate-y-1 hover:border-[#d36a45]/40 hover:shadow-[0_14px_40px_rgba(62,48,37,0.08)] focus:outline-none focus:ring-2 focus:ring-[#d36a45]`}>
+            <div className="flex items-center justify-between gap-2"><div className="grid size-9 place-items-center rounded-xl bg-[#faf4ed]"><Icon size={18} className="text-[#a95636]" /></div><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${tone}`}>{detail}</span></div>
+            <p className="mt-3 font-serif text-3xl tracking-tight text-[#202321]">{value}</p><p className="mt-0.5 text-sm font-medium text-[#777a75]">{label}</p>
           </Link>
         ))}
-      </div>
-      <section className="mt-6 rounded-xl border border-slate-200 bg-white px-5 sm:px-7">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-5">
-          <div>
-            <h2 className="font-bold text-slate-900">Pending property requests</h2>
-            <p className="mt-1 text-xs text-slate-500">Property listings waiting for administrator review</p>
-          </div>
-          <Link to="/admin/properties" className="text-sm font-semibold text-[#183b63]">Review all ({pendingProperties.length}) →</Link>
-        </div>
-        {propertyRequestsLoading ? (
-          <p className="py-6 text-sm text-slate-500">Loading property requests…</p>
-        ) : pendingProperties.length === 0 ? (
-          <p className="py-6 text-center text-sm text-slate-500">There are no property submissions waiting for review.</p>
-        ) : (
-          <ul className="divide-y divide-slate-100">
-            {pendingProperties.slice(0, 5).map((property) => (
-              <li key={property.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-semibold text-slate-800">{property.propertyName}</p>
-                  <p className="mt-1 truncate text-xs text-slate-500">{property.location.city} · {property.location.address}</p>
-                </div>
-                <StatusPill tone="amber">Pending</StatusPill>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className="mt-6 rounded-xl border border-slate-200 bg-white px-5 sm:px-7">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-5"><div><h2 className="font-bold text-slate-900">Recent registration activity</h2><p className="mt-1 text-xs text-slate-500">Latest registered students and boarding owners</p></div><Link to="/admin/users" className="text-sm font-semibold text-[#183b63]">View all users →</Link></div>
+      </ScrollReveal>
+      <div className="mt-5 grid gap-5 xl:grid-cols-2">
+      <RequestQueuePanel
+        title="Pending property requests"
+        description="Property listings waiting for administrator review"
+        to="/admin/properties"
+        count={pendingProperties.length}
+        loading={propertyRequestsLoading}
+        loadingLabel="Loading property requests"
+        emptyLabel="There are no property submissions waiting for review."
+      >
+        {pendingProperties.slice(0, 5).map((property, index) => (
+          <li key={property.id} className={`reveal-text reveal-text-delay-${index % 3 + 1} flex flex-wrap items-center justify-between gap-3 py-4`}>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-slate-800">{property.propertyName}</p>
+              <p className="mt-1 truncate text-xs text-slate-500">{property.location.city} · {property.location.address}</p>
+            </div>
+            <StatusPill tone="amber">Pending</StatusPill>
+          </li>
+        ))}
+      </RequestQueuePanel>
+      <RequestQueuePanel
+        title="Pending approval requests"
+        description="Owner registrations waiting for administrator review"
+        to="/admin/requests"
+        count={pendingOwnerApprovals?.length ?? null}
+        loading={ownerApprovalsLoading}
+        loadingLabel="Loading approval requests"
+        emptyLabel="There are no owner registrations waiting for review."
+      >
+        {(pendingOwnerApprovals ?? []).slice(0, 5).map((owner, index) => (
+          <li key={owner.uid} className={`reveal-text reveal-text-delay-${index % 3 + 1} flex flex-wrap items-center justify-between gap-3 py-4`}>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-slate-800">{owner.fullName}</p>
+              <p className="mt-1 truncate text-xs text-slate-500">{owner.email} · {getDate(owner.createdAt)}</p>
+            </div>
+            <StatusPill tone="amber">Pending</StatusPill>
+          </li>
+        ))}
+      </RequestQueuePanel>
+      <RequestQueuePanel
+        title="Pending credit redemption requests"
+        description="Student credit payouts waiting for administrator review"
+        to="/admin/credit-redemptions"
+        count={creditRedemptionSummary?.count ?? null}
+        loading={creditRedemptionsLoading}
+        loadingLabel="Loading credit redemption requests"
+        emptyLabel="There are no credit redemptions waiting for review."
+      >
+        {(creditRedemptionSummary?.items ?? []).map((request, index) => (
+          <li key={request.id} className={`reveal-text reveal-text-delay-${index % 3 + 1} flex flex-wrap items-center justify-between gap-3 py-4`}>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-slate-800">{request.studentName}</p>
+              <p className="mt-1 text-xs text-slate-500">LKR {request.amount.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            </div>
+            <StatusPill tone="amber">Pending</StatusPill>
+          </li>
+        ))}
+      </RequestQueuePanel>
+      <RequestQueuePanel
+        title="Pending booking payment requests"
+        description="Booking payment proofs waiting for administrator review"
+        to="/admin/booking-payments"
+        count={bookingPaymentSummary?.count ?? null}
+        loading={bookingPaymentsLoading}
+        loadingLabel="Loading booking payment requests"
+        emptyLabel="There are no booking payments waiting for review."
+      >
+        {(bookingPaymentSummary?.items ?? []).map((request, index) => (
+          <li key={request.bookingId} className={`reveal-text reveal-text-delay-${index % 3 + 1} flex flex-wrap items-center justify-between gap-3 py-4`}>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-slate-800">{request.studentName}</p>
+              <p className="mt-1 truncate text-xs text-slate-500">{request.propertyName} · {request.roomName}</p>
+            </div>
+            <StatusPill tone="amber">Pending</StatusPill>
+          </li>
+        ))}
+      </RequestQueuePanel>
+      <ScrollReveal className="rounded-[24px] border border-[#e7e5df] bg-white px-5 shadow-[0_8px_30px_rgba(27,39,35,0.04)] sm:px-7 xl:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eee8df] py-5"><div><h2 className="font-serif text-xl text-[#242323]">Recent registration activity</h2><p className="mt-1 text-xs text-slate-500">Latest registered students and boarding owners</p></div><Link to="/admin/users" className="text-sm font-semibold text-[#a95636]">View all users →</Link></div>
         <ActivityList users={users} />
-      </section>
+      </ScrollReveal>
+      </div>
     </>
   )
 }
@@ -365,7 +494,7 @@ export function OwnerDetailsPage() {
   }
 
   if (loading) return <Spinner label="Loading owner details" />
-  if (!owner) return <><PageTitle eyebrow="Administrator workspace" title="Owner not found" /><Alert>{error || 'No owner account exists with that ID.'}</Alert><Link className="mt-4 inline-block text-sm font-semibold text-[#183b63]" to="/admin/users">Back to registered users</Link></>
+  if (!owner) return <><PageTitle eyebrow="Administrator workspace" title="Owner not found" /><Alert>{error || 'No owner account exists with that ID.'}</Alert><Link className="mt-4 inline-block text-sm font-semibold text-[#a95636]" to="/admin/users">Back to registered users</Link></>
 
   return (
     <>

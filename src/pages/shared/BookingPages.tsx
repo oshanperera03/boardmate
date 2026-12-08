@@ -205,7 +205,7 @@ export function StudentBookingsPage() {
       {message && <div className="mb-4"><Alert type="success">{message}</Alert></div>}
       <div className="mb-5 flex flex-wrap gap-2">
         {(['all', 'pending', 'accepted', 'rejected', 'cancelled', 'expired', 'completed'] as const).map((status) => (
-          <button key={status} type="button" onClick={() => setFilter(status)} className={`rounded-full px-3 py-2 text-xs font-semibold capitalize ${filter === status ? 'bg-[#183b63] text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>{status}</button>
+          <button key={status} type="button" onClick={() => setFilter(status)} className={`rounded-full px-3 py-2 text-xs font-semibold capitalize ${filter === status ? 'bg-[#242323] text-white' : 'border border-[#e8e1d8] bg-white text-slate-600'}`}>{status}</button>
         ))}
       </div>
       {loading ? <Spinner label="Loading bookings" /> : filtered.length === 0 ? (
@@ -235,7 +235,7 @@ export function StudentBookingsPage() {
                     <span className="block text-xs text-slate-500">Advance rent due to owner</span>
                     <strong className="text-sm text-slate-900">{booking.studentTotalPaymentSnapshot == null ? 'Not available' : `LKR ${booking.studentTotalPaymentSnapshot.toLocaleString('en-LK')}`}</strong>
                   </span>
-                  <span className="text-xs font-semibold text-[#183b63]">{expanded ? 'Hide details' : 'View details'}</span>
+                  <span className="text-xs font-semibold text-[#a95636]">{expanded ? 'Hide details' : 'View details'}</span>
                 </div>
               </button>
               {expanded && <div id={`booking-details-${bookingKey}`} className="mt-4 border-t border-slate-100 pt-4">
@@ -248,7 +248,7 @@ export function StudentBookingsPage() {
               </div>
               {booking.studentMessage && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{booking.studentMessage}</p>}
               {booking.monthlyRentSnapshot != null && (
-                <div className="mt-4 grid gap-2 rounded-xl border border-blue-100 bg-blue-50/60 p-4 text-sm sm:grid-cols-2">
+                <div className="mt-4 grid gap-2 rounded-xl border border-[#eee4d8] bg-[#fff8f1] p-4 text-sm sm:grid-cols-2">
                   <p className="text-slate-600">Monthly rent <strong className="ml-1 text-slate-900">LKR {booking.monthlyRentSnapshot.toLocaleString('en-LK')}</strong></p>
                   <p className="text-slate-600">Advance period <strong className="ml-1 text-slate-900">{booking.advanceMonthsSnapshot} month(s)</strong></p>
                   <p className="text-slate-600">Gross advance rent <strong className="ml-1 text-slate-900">LKR {booking.grossAdvanceRentSnapshot?.toLocaleString('en-LK')}</strong></p>
@@ -331,7 +331,7 @@ export function StudentBookingsPage() {
                     Property location
                     <strong className="mt-1 block text-slate-900">
                       {mapLink
-                        ? <a href={mapLink} target="_blank" rel="noreferrer" className="text-blue-700 underline">Open map</a>
+                        ? <a href={mapLink} target="_blank" rel="noreferrer" className="text-[#a95636] underline">Open map</a>
                         : 'Not available'}
                     </strong>
                   </p>
@@ -504,7 +504,7 @@ export function OwnerBookingsPage() {
       </div>
       <div className="mb-5 flex flex-wrap gap-2">
         {(['all', 'new', 'pending', 'accepted', 'history'] as const).map((status) => (
-          <button key={status} type="button" onClick={() => setFilter(status)} className={`rounded-full px-3 py-2 text-xs font-semibold capitalize ${filter === status ? 'bg-[#183b63] text-white' : 'border border-slate-200 bg-white text-slate-600'}`}>{status}</button>
+          <button key={status} type="button" onClick={() => setFilter(status)} className={`rounded-full px-3 py-2 text-xs font-semibold capitalize ${filter === status ? 'bg-[#242323] text-white' : 'border border-[#e8e1d8] bg-white text-slate-600'}`}>{status}</button>
         ))}
       </div>
       {loading ? <Spinner label="Loading booking requests" /> : filtered.length === 0 ? (
@@ -514,7 +514,7 @@ export function OwnerBookingsPage() {
           {filtered.map((booking) => (
             <article key={booking.id} className="rounded-2xl border border-slate-200 bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
-                <div><p className="text-xs font-bold uppercase tracking-widest text-blue-700">{propertyNames[booking.propertyId] || 'Property'}</p><h2 className="mt-1 text-lg font-bold text-slate-900">{roomNames[booking.roomId] || 'Room'}</h2></div>
+                <div><p className="text-xs font-bold uppercase tracking-widest text-[#a95636]">{propertyNames[booking.propertyId] || 'Property'}</p><h2 className="mt-1 text-lg font-bold text-slate-900">{roomNames[booking.roomId] || 'Room'}</h2></div>
                 <StatusPill tone={statusTone(booking.bookingStatus)}>{booking.bookingStatus}</StatusPill>
               </div>
               <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -551,7 +551,7 @@ export function OwnerBookingsPage() {
                 </div>
               )}
               {rescheduleBookingId === booking.id && (
-                <div className="mt-4 grid gap-4 rounded-xl border border-blue-200 bg-blue-50/50 p-4 sm:grid-cols-[minmax(220px,1fr)_minmax(220px,1fr)_auto] sm:items-end">
+                <div className="mt-4 grid gap-4 rounded-xl border border-[#ead1bf] bg-[#fff8f1] p-4 sm:grid-cols-[minmax(220px,1fr)_minmax(220px,1fr)_auto] sm:items-end">
                   <div className="grid gap-1.5">
                     <label htmlFor={`reschedule-date-${booking.id}`} className="text-sm font-semibold text-slate-700">New visiting date and time</label>
                     <input
@@ -560,7 +560,7 @@ export function OwnerBookingsPage() {
                       value={rescheduleDateTime}
                       min={new Date(Date.now() + 60 * 1000).toISOString().slice(0, 16)}
                       onChange={(event) => setRescheduleDateTime(event.target.value)}
-                      className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                      className="h-11 rounded-lg border border-[#e8e1d8] bg-white px-3 text-sm outline-none focus:border-[#d36a45]"
                     />
                   </div>
                   <div className="grid gap-1.5">
@@ -572,7 +572,7 @@ export function OwnerBookingsPage() {
                       maxLength={1000}
                       onChange={(event) => setRescheduleReason(event.target.value)}
                       placeholder="Optional reason"
-                      className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm outline-none focus:border-blue-500"
+                      className="h-11 rounded-lg border border-[#e8e1d8] bg-white px-3 text-sm outline-none focus:border-[#d36a45]"
                     />
                   </div>
                   <div className="flex gap-2">
@@ -696,9 +696,9 @@ export function BookingRequestForm({
       <PageTitle eyebrow="Student booking" title={`Request ${room.roomName}`} description={`${property.propertyName} · Complete the visit and initial payment details.`} />
         <form onSubmit={submitRequest} className="grid gap-5 p-5 sm:p-6">
           {error && <Alert>{error}</Alert>}
-          <div className="rounded-2xl border-2 border-blue-300 bg-blue-50 p-5 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-widest text-blue-700">Initial booking payment</p>
-            <p className="mt-2 text-3xl font-bold text-[#183b63]">
+          <div className="rounded-2xl border-2 border-[#e6c6b3] bg-[#fff8f1] p-5 shadow-sm">
+            <p className="text-xs font-bold uppercase tracking-widest text-[#a95636]">Initial booking payment</p>
+            <p className="mt-2 text-3xl font-bold text-[#a95636]">
               LKR {initialPaymentDue.toLocaleString('en-LK')}
             </p>
             <p className="mt-2 text-sm leading-6 text-slate-700">
@@ -720,7 +720,7 @@ export function BookingRequestForm({
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Initial payment due</span><strong className="text-slate-900">LKR {initialPaymentDue.toLocaleString('en-LK')}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Advance rent due to owner</span><strong className="text-slate-900">LKR {breakdown.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
           </div>
-          {initialPaymentDue > 0 ? <section className="rounded-xl border border-blue-200 bg-white p-5">
+          {initialPaymentDue > 0 ? <section className="rounded-xl border border-[#ead1bf] bg-white p-5">
             <h2 className="text-base font-bold text-slate-900">Bank transfer details</h2>
             <p className="mt-1 text-sm leading-6 text-slate-600">
               Transfer the remaining initial booking payment of <strong>LKR {initialPaymentDue.toLocaleString('en-LK')}</strong> to this account, then upload your payment slip below. Pay the advance rent separately and directly to the owner after the booking is approved.
@@ -749,7 +749,7 @@ export function BookingRequestForm({
                 value={expectedDuration}
                 onChange={(event) => setExpectedDuration(event.target.value)}
                 required
-                className="h-11 w-full rounded-lg border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                className="h-11 w-full rounded-lg border border-[#e8e1d8] bg-white px-3.5 text-sm text-slate-900 outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15"
               >
                 <option value="">Select expected duration</option>
                 {[1, 3, 6, 9, 12, 18, 24].map((months) => (
@@ -773,7 +773,7 @@ export function BookingRequestForm({
             />
             <p className="text-xs text-slate-500">Upload a clear JPEG, PNG, or WebP image up to 5 MB. It will be reviewed by the administrator.</p>
           </div>}
-          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Additional message<textarea value={studentMessage} onChange={(event) => setStudentMessage(event.target.value)} className="min-h-[110px] rounded-lg border border-slate-200 px-3.5 py-3 text-sm font-normal outline-none focus:border-blue-500" maxLength={1000} placeholder="Tell the owner about your accommodation needs." /></label>
+          <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Additional message<textarea value={studentMessage} onChange={(event) => setStudentMessage(event.target.value)} className="min-h-[110px] rounded-lg border border-[#e8e1d8] px-3.5 py-3 text-sm font-normal outline-none focus:border-[#d36a45]" maxLength={1000} placeholder="Tell the owner about your accommodation needs." /></label>
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
             <p className="text-sm font-bold text-amber-950">Boarding change and refund policy</p>
             <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-amber-950">
@@ -783,7 +783,7 @@ export function BookingRequestForm({
               <li>Credits include the approved initial booking payment and other eligible verified payments. Each payment is counted once.</li>
             </ul>
             <label className="mt-4 flex items-start gap-2 text-sm font-semibold text-amber-950">
-              <input type="checkbox" checked={refundPolicyAcknowledged} onChange={(event) => setRefundPolicyAcknowledged(event.target.checked)} className="mt-0.5 size-4 accent-[#183b63]" />
+              <input type="checkbox" checked={refundPolicyAcknowledged} onChange={(event) => setRefundPolicyAcknowledged(event.target.checked)} className="mt-0.5 size-4 accent-[#c85d3b]" />
               I understand that changing boarding may carry forward eligible payment as credit and that refunds require an eligible and successful final booking arrangement.
             </label>
           </div>

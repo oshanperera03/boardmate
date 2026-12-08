@@ -11,8 +11,8 @@ export function ChoiceGroup<T extends string>({ label, value, options, onChange 
       <label className="text-sm font-semibold text-slate-700">{label}</label>
       <div className="grid gap-3 sm:grid-cols-2">
         {options.map((option) => (
-          <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium ${value === option.value ? 'border-blue-200 bg-blue-50 text-blue-700' : 'border-slate-200 text-slate-700'}`}>
-            <input type="radio" name={label} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} className="size-4 accent-[#183b63]" />
+          <label key={option.value} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3 py-2.5 text-sm font-medium ${value === option.value ? 'border-[#ead1bf] bg-[#fff0e6] text-[#a95636]' : 'border-[#e8e1d8] text-slate-700'}`}>
+            <input type="radio" name={label} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} className="size-4 accent-[#c85d3b]" />
             {option.label}
           </label>
         ))}

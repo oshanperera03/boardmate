@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, Building2, Filter, MapPin, Search, Star } from 'lucide-react'
+import { ArrowRight, Building2, Filter, MapPin, RotateCcw, Search, SlidersHorizontal, Star, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { PropertyPlaceholder } from '../../components/properties/PropertyPlaceholder'
 import { Alert, PageTitle, primaryButtonClass, secondaryButtonClass, Spinner, StatusPill } from '../../components/common/UI'
@@ -65,7 +65,6 @@ const roomFacilities: Array<{ value: FacilityFilter; label: string }> = [
 ]
 
 type GenderFilter = 'all' | RoomGenderPolicy
-type AvailabilityFilter = 'all' | 'available'
 type DistanceFilter = 'any' | '1' | '3' | '5' | '10'
 type FacilityFilter = RoomFacility | 'parking' | 'meals' | 'water'
 
@@ -153,9 +152,9 @@ export function StudentSearchPage() {
   const [gender, setGender] = useState<GenderFilter>('all')
   const [priceRange, setPriceRange] = useState('')
   const [roomType, setRoomType] = useState('')
-  const [availability, setAvailability] = useState<AvailabilityFilter>('all')
   const [distance, setDistance] = useState<DistanceFilter>('any')
   const [selectedFacilities, setSelectedFacilities] = useState<FacilityFilter[]>([])
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
   useEffect(() => {
     if (!profile?.uid) return
@@ -218,7 +217,6 @@ export function StudentSearchPage() {
           && room.monthlyPrice >= minimum
           && room.monthlyPrice <= maximum
           && (!roomType || room.roomType === roomType)
-          && (availability === 'all' || room.availabilityStatus === availability)
           && distanceMatches
           && selectedFacilities.every((facility) => roomHasFacility(room, property, facility))
       })
@@ -228,46 +226,115 @@ export function StudentSearchPage() {
         Number(featuredPropertyIdSet.has(second.property.id || ''))
         - Number(featuredPropertyIdSet.has(first.property.id || '')),
       )
-  }, [availability, campus, distance, featuredPropertyIdSet, gender, priceRange, properties, roomType, rooms, search, selectedFacilities])
+  }, [campus, distance, featuredPropertyIdSet, gender, priceRange, properties, roomType, rooms, search, selectedFacilities])
 
   function toggleFacility(facility: FacilityFilter) {
     setSelectedFacilities((current) => current.includes(facility) ? current.filter((item) => item !== facility) : [...current, facility])
   }
 
+  const activeFilterCount = [
+    campus,
+    gender !== 'all',
+    priceRange,
+    roomType,
+    distance !== 'any',
+    selectedFacilities.length > 0,
+  ].filter(Boolean).length
+
+  function resetFilters() {
+    setSearch('')
+    setCampus('')
+    setGender('all')
+    setPriceRange('')
+    setRoomType('')
+    setDistance('any')
+    setSelectedFacilities([])
+  }
+
   if (!profile || profile.role !== 'student') return <Alert>Only student accounts can search for boarding accommodation.</Alert>
+  const filterControls = (
+    <>
+      <div className="relative">
+        <Search className="absolute left-3 top-3 size-4 text-slate-400" />
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search name or location" className="h-11 w-full rounded-xl border border-[#e8e1d8] bg-white pl-9 pr-3 text-sm outline-none transition focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/10" />
+      </div>
+      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Campus
+        <select value={campus} onChange={(event) => setCampus(event.target.value)} className="h-11 rounded-xl border border-[#e8e1d8] bg-white px-3 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/10">
+          <option value="">All campuses</option>{campusOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Suitable for
+        <select value={gender} onChange={(event) => setGender(event.target.value as GenderFilter)} className="h-11 rounded-xl border border-[#e8e1d8] bg-white px-3 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/10">
+          <option value="all">Any gender</option><option value="boys">Boys</option><option value="girls">Girls</option><option value="mixed">Mixed</option>
+        </select>
+      </label>
+      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Monthly budget
+        <select value={priceRange} onChange={(event) => setPriceRange(event.target.value)} className="h-11 rounded-xl border border-[#e8e1d8] bg-white px-3 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/10">
+          <option value="">Any budget</option>{priceRanges.map((range) => <option key={range.value} value={range.value}>{range.label}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Room type
+        <select value={roomType} onChange={(event) => setRoomType(event.target.value)} className="h-11 rounded-xl border border-[#e8e1d8] bg-white px-3 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/10">
+          <option value="">Any room type</option>{roomTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Distance from campus
+        <select value={distance} onChange={(event) => setDistance(event.target.value as DistanceFilter)} className="h-11 rounded-xl border border-[#e8e1d8] bg-white px-3 font-normal outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/10">
+          <option value="any">Any distance</option><option value="1">Within 1 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option>
+        </select>
+      </label>
+      <details className="group rounded-xl border border-slate-200 px-3 py-3">
+        <summary className="cursor-pointer list-none text-sm font-semibold text-slate-700">Facilities <span className="ml-1 text-slate-400">({selectedFacilities.length} selected)</span></summary>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {roomFacilities.map((facility) => <label key={facility.value} className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={selectedFacilities.includes(facility.value)} onChange={() => toggleFacility(facility.value)} className="size-4 rounded accent-[#c85d3b]" /> {facility.label}</label>)}
+        </div>
+      </details>
+      {activeFilterCount > 0 && <button type="button" onClick={resetFilters} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl text-sm font-semibold text-[#a95636] transition hover:bg-[#fff8f1]"><RotateCcw size={15} /> Clear filters</button>}
+    </>
+  )
   return (
     <>
-      <PageTitle eyebrow="Student workspace" title="Find your next place to stay" description="Browse approved boarding properties with rooms that currently have available spaces." />
+      <div className="mb-8 rounded-[24px] border border-[#eadfd3] bg-[#f7f1e8] px-6 py-8 text-[#242323] shadow-[0_12px_35px_rgba(62,48,37,0.06)] sm:px-9 sm:py-10">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#ad5a39]">Find your place near campus</p>
+        <div className="mt-3 flex flex-wrap items-end justify-between gap-5">
+          <div><h1 className="font-serif text-3xl leading-tight tracking-tight sm:text-4xl">A good place changes everything.</h1><p className="mt-2 max-w-xl text-sm leading-6 text-[#6c6259]">Browse approved boardings with rooms that are ready for students.</p></div>
+          <span className="hidden items-center gap-2 rounded-full border border-[#eadfd3] bg-white/80 px-4 py-2 text-sm text-[#514a44] sm:inline-flex"><MapPin size={16} className="text-[#bd5b39]" /> Malabe &amp; nearby campuses</span>
+        </div>
+      </div>
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
-      <div className="grid gap-6 lg:grid-cols-[270px_1fr]">
-        <aside className="h-fit rounded-2xl border border-slate-200 bg-white p-5">
-          <div className="flex items-center gap-2 font-bold text-slate-900"><Filter size={17} /> Filters</div>
-          <div className="mt-5 grid gap-4">
-            <div className="relative"><Search className="absolute left-3 top-3 size-4 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search property or location" className="h-10 w-full rounded-lg border border-slate-200 pl-9 pr-3 text-sm outline-none focus:border-blue-500" /></div>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Campus<select value={campus} onChange={(event) => setCampus(event.target.value)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="">All campuses</option>{campusOptions.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Gender policy<select value={gender} onChange={(event) => setGender(event.target.value as GenderFilter)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="all">All</option><option value="boys">Boys only</option><option value="girls">Girls only</option><option value="mixed">Mixed</option></select></label>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Price range<select value={priceRange} onChange={(event) => setPriceRange(event.target.value)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="">Any price</option>{priceRanges.map((range) => <option key={range.value} value={range.value}>{range.label}</option>)}</select></label>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Room type<select value={roomType} onChange={(event) => setRoomType(event.target.value)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="">All room types</option>{roomTypes.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Availability<select value={availability} onChange={(event) => setAvailability(event.target.value as AvailabilityFilter)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="all">Any available space</option><option value="available">Available</option></select></label>
-            <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Distance from campus<select value={distance} onChange={(event) => setDistance(event.target.value as DistanceFilter)} className="h-10 rounded-lg border border-slate-200 px-2 font-normal"><option value="any">Any distance</option><option value="1">Within 1 km</option><option value="3">Within 3 km</option><option value="5">Within 5 km</option><option value="10">Within 10 km</option></select></label>
-            <div><p className="text-sm font-semibold text-slate-700">Facilities</p><div className="mt-2 grid gap-2">{roomFacilities.map((facility) => <label key={facility.value} className="flex items-center gap-2 text-sm text-slate-600"><input type="checkbox" checked={selectedFacilities.includes(facility.value)} onChange={() => toggleFacility(facility.value)} className="size-4 rounded accent-[#183b63]" /> {facility.label}</label>)}</div></div>
-          </div>
+      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+        <aside className="hidden h-fit rounded-[20px] border border-[#eee4d8] bg-white p-5 shadow-[0_8px_30px_rgba(62,48,37,0.04)] lg:block">
+          <div className="flex items-center justify-between"><div className="flex items-center gap-2 font-bold text-[#242323]"><Filter size={17} /> Refine search</div>{activeFilterCount > 0 && <span className="grid size-6 place-items-center rounded-full bg-[#fff0e6] text-xs font-bold text-[#a95636]">{activeFilterCount}</span>}</div>
+          <div className="mt-5 grid gap-4">{filterControls}</div>
         </aside>
-        <main>
-          <div className="mb-4 flex items-center justify-between gap-3"><p className="text-sm text-slate-500">{loading ? 'Loading properties…' : `${results.length} ${results.length === 1 ? 'property' : 'properties'} found`}</p>{campus && <span className="text-xs text-slate-400">Distance is shown when coordinates are available</span>}</div>
+        <main className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm text-slate-500">{loading ? 'Finding available places…' : <><strong className="text-slate-900">{results.length}</strong> {results.length === 1 ? 'boarding' : 'boardings'} to explore</>}</p>
+            <button type="button" onClick={() => setMobileFiltersOpen(true)} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#e8e1d8] bg-white px-3.5 text-sm font-semibold text-[#514a44] shadow-sm lg:hidden"><SlidersHorizontal size={16} /> Filters{activeFilterCount > 0 && <span className="grid size-5 place-items-center rounded-full bg-[#c85d3b] text-[11px] text-white">{activeFilterCount}</span>}</button>
+            {campus && <span className="hidden text-xs text-slate-400 sm:inline">Distance shown when location data is available</span>}
+          </div>
+          {mobileFiltersOpen && <div className="fixed inset-0 z-50 lg:hidden">
+            <button type="button" className="absolute inset-0 bg-slate-950/45" onClick={() => setMobileFiltersOpen(false)} aria-label="Close filters" />
+            <section role="dialog" aria-modal="true" aria-labelledby="mobile-filters-title" className="absolute inset-y-0 right-0 flex w-full max-w-sm flex-col bg-[#faf9f6] shadow-2xl">
+              <header className="flex items-center justify-between border-b border-[#eee8df] px-5 py-4"><div><p className="text-xs font-bold uppercase tracking-widest text-[#ad5a39]">Personalize</p><h2 id="mobile-filters-title" className="mt-1 text-lg font-bold text-[#242323]">Filters</h2></div><button type="button" onClick={() => setMobileFiltersOpen(false)} className="grid size-10 place-items-center rounded-full hover:bg-[#faf6f0]" aria-label="Close filters"><X size={20} /></button></header>
+              <div className="flex-1 overflow-y-auto p-5"><div className="grid gap-4">{filterControls}</div></div>
+              <footer className="border-t border-slate-200 bg-white p-4"><button type="button" onClick={() => setMobileFiltersOpen(false)} className={`${primaryButtonClass} w-full`}>Show {results.length} {results.length === 1 ? 'place' : 'places'}</button></footer>
+            </section>
+          </div>}
           {loading ? (
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="h-72 animate-pulse rounded-2xl bg-slate-200" />
-              <div className="h-72 animate-pulse rounded-2xl bg-slate-200" />
+              <div className="h-80 animate-pulse rounded-3xl bg-slate-200" />
+              <div className="h-80 animate-pulse rounded-3xl bg-slate-200" />
             </div>
           ) : results.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
+            <div className="rounded-3xl border border-dashed border-slate-300 bg-white p-10 text-center">
               <Building2 className="mx-auto text-slate-400" size={32} />
               <h2 className="mt-4 text-xl font-bold text-slate-900">No matching boarding places</h2>
               <p className="mt-2 text-sm text-slate-500">Try widening your search or removing one of the filters.</p>
+              {activeFilterCount > 0 && <button type="button" onClick={resetFilters} className={`${secondaryButtonClass} mt-5`}><RotateCcw size={15} /> Clear filters</button>}
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {results.map(({ property, rooms: matchingRooms, distance: propertyDistance }) => {
                 const lowestPrice = Math.min(...matchingRooms.map((room) => room.monthlyPrice))
                 const spaces = matchingRooms.reduce((total, room) => total + room.availableSpaces, 0)
@@ -278,18 +345,21 @@ export function StudentSearchPage() {
                     ? formatNearbyCampusDistances(property.location)
                     : `${propertyDistance.toFixed(1)} km`
                 return (
-                  <article key={property.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                    <PropertyPlaceholder imageUrl={property.images[0]} alt={property.propertyName} />
+                  <article key={property.id} className="group overflow-hidden rounded-[24px] border border-[#e7e5df] bg-white shadow-[0_8px_30px_rgba(27,39,35,0.04)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_50px_rgba(27,39,35,0.12)]">
+                    <div className="relative overflow-hidden">
+                      <PropertyPlaceholder imageUrl={property.images[0]} alt={property.propertyName} />
+                      <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold capitalize text-slate-800 shadow-sm">{property.genderPolicy} boarding</span>
+                      {featuredPropertyIdSet.has(property.id || '') && <span className="absolute right-4 top-4 rounded-full bg-[#242323] px-3 py-1.5 text-xs font-semibold text-white">Featured</span>}
+                    </div>
                     <div className="p-5">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <h2 className="text-lg font-bold text-slate-900">{property.propertyName}</h2>
-                            {featuredPropertyIdSet.has(property.id || '') && <StatusPill tone="blue">Pro</StatusPill>}
                           </div>
                           <p className="mt-1 flex items-center gap-1 text-sm text-slate-500"><MapPin size={14} /> {property.location.city}</p>
                           <div className="mt-2 flex items-center gap-1.5 text-sm" aria-label={ratingSummaries[property.id || ''] ? `Rated ${ratingSummaries[property.id || ''].averageRating.toFixed(1)} out of 5 from ${ratingSummaries[property.id || ''].reviewCount} reviews` : 'No reviews yet'}>
-                            <Star size={15} className="fill-amber-400 text-amber-400" />
+                            <Star size={15} className="fill-[#c85d3b] text-[#c85d3b]" />
                             <span className="font-semibold text-slate-800">{ratingSummaries[property.id || '']?.averageRating.toFixed(1) || 'New'}</span>
                             <span className="text-xs text-slate-500">({ratingSummaries[property.id || '']?.reviewCount ?? 0} reviews)</span>
                           </div>
@@ -297,14 +367,14 @@ export function StudentSearchPage() {
                       </div>
                       <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-600">{property.description}</p>
                       <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
-                        <div><p className="text-xs text-slate-500">From</p><p className="mt-1 font-semibold">{formatPrice(lowestPrice)}</p></div>
-                        <div><p className="text-xs text-slate-500">Available spaces</p><p className="mt-1 font-semibold text-emerald-700">{spaces}</p></div>
+                        <div><p className="text-xs text-slate-500">Monthly from</p><p className="mt-1 font-semibold">{formatPrice(lowestPrice)}</p></div>
+                        <div><p className="text-xs text-slate-500">Spaces open</p><p className="mt-1 font-semibold text-[#a95636]">{spaces}</p></div>
                         <div><p className="text-xs text-slate-500">Campuses</p><p className="mt-1 line-clamp-2 font-semibold">{getNearbyCampusNames(property.location).join(', ') || 'Not specified'}</p></div>
                         <div><p className="text-xs text-slate-500">Distance</p><p className="mt-1 font-semibold">{distanceLabel}</p></div>
                       </div>
                       <div className="mt-4 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
                         <span className="text-xs capitalize text-slate-500">{property.genderPolicy} · {matchingRooms.length} room{matchingRooms.length === 1 ? '' : 's'}</span>
-                        <Link to={`/student/properties/${property.id}`} className={`${secondaryButtonClass} min-h-9 px-3 text-xs`}>View rooms &amp; reviews <ArrowRight size={14} /></Link>
+                        <Link to={`/student/properties/${property.id}`} className={`${secondaryButtonClass} min-h-10 px-3 text-xs group-hover:border-[#242323] group-hover:bg-[#242323] group-hover:text-white`}>View details <ArrowRight size={14} /></Link>
                       </div>
                     </div>
                   </article>
@@ -506,7 +576,7 @@ export function StudentPropertyDetailsPage({ ownerPreview = false }: { ownerPrev
                         onClick={() => setRating(value)}
                         aria-label={`${value} ${value === 1 ? 'star' : 'stars'}`}
                         aria-pressed={rating === value}
-                        className="rounded p-1 text-amber-500 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                        className="rounded p-1 text-amber-500 focus:outline-none focus:ring-2 focus:ring-[#d36a45]"
                       >
                         <Star size={25} className={value <= rating ? 'fill-amber-400' : 'fill-transparent'} />
                       </button>
@@ -523,7 +593,7 @@ export function StudentPropertyDetailsPage({ ownerPreview = false }: { ownerPrev
                   maxLength={1000}
                   required
                   placeholder="What was your stay like?"
-                  className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
+                  className="mt-2 w-full rounded-lg border border-[#e8e1d8] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#d36a45] focus:ring-4 focus:ring-[#d36a45]/15"
                 />
                 <p className="mt-1 text-right text-xs text-slate-400">{reviewText.length}/1,000</p>
                 {reviewError && <div className="mt-3"><Alert>{reviewError}</Alert></div>}
