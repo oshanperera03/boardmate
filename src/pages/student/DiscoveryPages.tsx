@@ -673,12 +673,12 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
             {roomsLoading ? <SkeletonBlock className="h-4 w-16 rounded-full" /> : roomsError ? <span className="text-xs text-slate-500">Unavailable</span> : <span className="text-sm text-slate-500">{rooms.length} found</span>}
           </div>
           {roomsLoading ? (
-          <LoadingRegion label="Loading available rooms" className="grid gap-4">
+          <LoadingRegion label="Loading available rooms" className="grid gap-4 lg:grid-cols-2">
             {[1, 2].map((item) => (
               <article key={item} aria-hidden="true" className="rounded-2xl border border-slate-200 bg-white p-5">
                 <SkeletonImage className="mb-4 h-48 w-full rounded-xl" />
                 <div className="flex items-start justify-between gap-3"><div className="flex-1 space-y-3"><SkeletonHeading className="h-5 w-2/3" /><SkeletonBlock className="h-3 w-1/2 rounded-full" /></div><SkeletonBlock className="h-6 w-24 rounded-full" /></div>
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">{[1, 2, 3, 4].map((field) => <SkeletonBlock key={field} className="h-10 rounded-lg" />)}</div>
+                <div className="mt-4 grid grid-cols-2 gap-3">{[1, 2, 3, 4].map((field) => <SkeletonBlock key={field} className="h-10 rounded-lg" />)}</div>
                 <SkeletonParagraph lines={2} className="mt-4" />
               </article>
             ))}
@@ -688,7 +688,7 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
           ) : rooms.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">No rooms currently have available spaces.</div>
           ) : (
-            <div className="content-fade-in grid gap-4">
+            <div className="content-fade-in grid gap-4 lg:grid-cols-2">
               {rooms.map((room) => (
                 <article key={room.id} className="rounded-2xl border border-slate-200 bg-white p-5">
                   {room.imageUrl && <PropertyPlaceholder imageUrl={room.imageUrl} alt={`${room.roomName} room`} className="mb-4 h-48 w-full" />}
@@ -702,7 +702,7 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
                     </div>
                     <StatusPill tone={roomStatusTone(room.availabilityStatus)}>{roomStatusLabel(room.availabilityStatus)}</StatusPill>
                   </div>
-                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm">
                     <div><p className="text-xs text-slate-500">Advance</p><p className="mt-1 font-semibold">{formatPrice(room.advancePayment)}</p></div>
                     <div><p className="text-xs text-slate-500">Capacity</p><p className="mt-1 font-semibold">{room.maximumOccupants}</p></div>
                     <div><p className="text-xs text-slate-500">Occupants</p><p className="mt-1 font-semibold">{room.currentOccupants}</p></div>

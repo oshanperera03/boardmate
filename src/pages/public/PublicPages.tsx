@@ -64,7 +64,7 @@ export function LandingPage() {
   }, [])
 
   return (
-    <div className="min-h-screen overflow-hidden bg-[#faf8f4] text-[#242323]">
+    <div className="home-page min-h-screen overflow-hidden bg-[#faf8f4] text-[#242323]">
       <header className="sticky top-0 z-40 border-b border-[#eee8df]/80 bg-white/95 backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-[1600px] items-center justify-between px-5 sm:px-8 lg:px-12">
           <Brand />
@@ -124,7 +124,7 @@ export function LandingPage() {
             </div>
           </div>
         </section>
-        <ScrollReveal className="relative flex min-h-screen items-center overflow-hidden px-5 py-12 sm:px-8 sm:py-20">
+        <ScrollReveal replay className="relative flex min-h-screen items-center overflow-hidden px-5 py-12 sm:px-8 sm:py-20">
           <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover opacity-30" />
           <div className="absolute inset-0 bg-[#faf8f4]/85" />
           <div className="relative mx-auto w-full max-w-[1600px]">
@@ -148,7 +148,7 @@ export function LandingPage() {
           </div>
           </div>
         </ScrollReveal>
-        <ScrollReveal id="how-it-works" className="relative flex min-h-screen items-center overflow-hidden bg-[#f4eee6] px-5 py-16 sm:px-8 sm:py-24">
+        <ScrollReveal replay id="how-it-works" className="relative flex min-h-screen items-center overflow-hidden bg-[#f4eee6] px-5 py-16 sm:px-8 sm:py-24">
           <img src="https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover opacity-20" />
           <div className="absolute inset-0 bg-[#f4eee6]/85" />
           <div className="relative mx-auto w-full max-w-[1600px]">
@@ -167,7 +167,7 @@ export function LandingPage() {
             </div>
           </div>
         </ScrollReveal>
-        <ScrollReveal className="relative flex min-h-screen items-center overflow-hidden px-5 py-16 sm:px-8 sm:py-24">
+        <ScrollReveal replay className="relative flex min-h-screen items-center overflow-hidden px-5 py-16 sm:px-8 sm:py-24">
           <img src="https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover opacity-20" />
           <div className="absolute inset-0 bg-[#faf8f4]/90" />
           <div className="relative mx-auto grid w-full max-w-[1600px] gap-10 lg:grid-cols-2 lg:items-center">
@@ -188,7 +188,7 @@ export function LandingPage() {
           </div>
           </div>
         </ScrollReveal>
-        <ScrollReveal className="relative flex min-h-screen items-center overflow-hidden bg-[#f7f1e8] px-5 py-16 text-[#242323] sm:px-8 sm:py-24">
+        <ScrollReveal replay className="relative flex min-h-screen items-center overflow-hidden bg-[#f7f1e8] px-5 py-16 text-[#242323] sm:px-8 sm:py-24">
           <img src="https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-y-0 right-0 h-full w-full object-cover opacity-15 sm:opacity-30 lg:w-[58%] lg:opacity-80" />
           <div className="absolute inset-0 bg-gradient-to-r from-[#f7f1e8] via-[#f7f1e8]/90 to-[#f7f1e8]/40 lg:via-[#f7f1e8]/85 lg:to-transparent" />
           <div className="relative mx-auto grid min-h-[75svh] w-full max-w-[1600px] items-center overflow-hidden md:grid-cols-[1.1fr_0.9fr]">
@@ -196,7 +196,7 @@ export function LandingPage() {
             <div className="reveal-text relative hidden min-h-[260px] md:block"><img src="https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=80" alt="Thoughtfully arranged shared accommodation" loading="lazy" className="cinematic-image absolute inset-0 size-full rounded-[24px] object-cover opacity-90" /><div className="absolute inset-0 rounded-[24px] bg-gradient-to-r from-[#f7f1e8]/20 to-transparent" /></div>
           </div>
         </ScrollReveal>
-        <ScrollReveal className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-16 sm:px-8 sm:py-24">
+        <ScrollReveal replay className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-16 sm:px-8 sm:py-24">
           <img src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=2200&q=80" alt="" loading="lazy" className="cinematic-image absolute inset-0 size-full object-cover" />
           <div className="absolute inset-0 bg-[#3d2c20]/40" />
           <div className="reveal-text relative mx-auto w-full max-w-[1200px] rounded-[24px] border border-white/75 bg-white/95 px-6 py-12 text-center shadow-2xl backdrop-blur-sm sm:px-12 sm:py-16">
