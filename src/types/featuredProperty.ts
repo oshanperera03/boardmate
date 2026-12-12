@@ -4,7 +4,7 @@ export interface FeaturedPropertyDocument {
   propertyId: string
   ownerId: string
   status: FeaturedPropertyPromotionStatus
-  paymentMethod: 'bank_transfer' | 'payhere'
+  paymentMethod: 'bank_transfer' | 'epay' | 'payhere'
   paymentOrderId: string | null
   paymentMarkedAt: string | null
   startsAt: string

@@ -9,7 +9,7 @@ Boardmate is a role-based boarding discovery and booking platform for students a
 - Boarding owner registration and approval workflow
 - Owner property, room, availability, and booking management
 - Featured listing requests and administrator review
-- PayHere sandbox/live checkout for featured-property promotions, alongside bank transfer
+- ePay sandbox/live checkout for featured-property promotions, alongside bank transfer
 - Role-restricted student, owner, and administrator dashboards
 - Supabase Authentication, Postgres, Realtime, and Storage
 
@@ -38,31 +38,38 @@ Boardmate is a role-based boarding discovery and booking platform for students a
 
 The app checks that the Supabase PostgREST API can read the application schema when it starts. A startup warning means the URL/key is wrong or the SQL migration has not been applied.
 
-### PayHere featured-property payments
+### ePay featured-property payments
 
-The existing bank-transfer and screenshot-review option remains available. Owners can also pay the LKR 200 promotion fee through PayHere; a verified PayHere payment creates the same administrator-review request. The browser never receives the PayHere Merchant Secret, and returning from PayHere alone does not count as payment confirmation.
+The existing bank-transfer and screenshot-review option remains available. Owners can also pay the LKR 200 promotion fee through ePay hosted checkout; a verified ePay payment creates the same administrator-review request. Card details are entered on ePay and are never handled by Boardmate. Returning from checkout alone does not count as payment confirmation.
 
-1. Apply the latest Supabase database migration, then deploy both Edge Functions:
+1. Apply the latest Supabase database migrations, then deploy both Edge Functions:
 
    ```sh
    npx supabase db push
-   npx supabase functions deploy payhere-checkout
-   npx supabase functions deploy payhere-notify
+   npx supabase functions deploy epay-checkout
+   npx supabase functions deploy epay-webhook
    ```
 
-2. In the Supabase Dashboard, set these **Edge Function secrets** (do not add them to `.env.local`, frontend variables, or source control):
+   If deploying in the Supabase Dashboard instead of using the CLI, apply `20261212103500_epay_featured_property_payments.sql` in the SQL Editor if the earlier featured-payment migration is already applied. On a fresh database, apply the migrations in timestamp order. Do not rerun migrations that have already been applied. Deploy `epay-checkout` and `epay-webhook` from **Edge Functions** using the matching `index.ts` files in `supabase/functions/`; set `epay-webhook` to **not require JWT verification** because it is called by ePay, not by a signed-in browser. Remove the old deployed `payhere-checkout` and `payhere-notify` functions and delete their PayHere Edge Function secrets after the ePay functions are deployed.
 
-   - `PAYHERE_MERCHANT_ID` — your sandbox merchant ID while testing
-   - `PAYHERE_MERCHANT_SECRET` — the secret generated for your website domain in PayHere
-   - `PAYHERE_MODE` — `sandbox` for testing; use `live` only when ready for real payments
-   - `BOARDMATE_APP_URL` — the public HTTPS origin of the deployed app, without a path
+2. In the ePay sandbox dashboard, create an API secret key with the `payments:write` scope. In the Supabase Dashboard, set these **Edge Function secrets** (never add them to `.env.local`, frontend variables, or source control):
 
-   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are provided to deployed Supabase Edge Functions by Supabase.
+   - `EPAY_SECRET_KEY` — your ePay sandbox key (`sk_test_...`). The key prefix selects the matching ePay API environment.
+   - `BOARDMATE_APP_URL` — the public HTTPS app origin, such as `https://boardmate-sooty.vercel.app`, with no path.
 
-3. In the PayHere sandbox merchant portal, register/approve the same domain used for `BOARDMATE_APP_URL` and use the Merchant Secret issued for that domain. PayHere needs a publicly reachable notification endpoint; local `localhost` URLs will not receive payment notifications.
-4. Open **Owner → Promote a property**, select PayHere, and complete a sandbox transaction. The verified server notification updates the payment record; the promotion then appears in the existing admin approval queue. Test failed/cancelled payments too. Do not treat PayHere’s browser return page as proof of payment.
+   Supabase provides `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` to deployed Edge Functions. Do not expose the ePay secret key or Supabase service-role key in the browser.
 
-The PayHere payment notification is signature-checked against the Merchant Secret and matched against the stored order amount/currency before any payment or promotion status is changed.
+3. In ePay **Developers → Webhooks**, add this HTTPS endpoint, replacing the project reference with your Supabase project reference:
+
+   ```text
+   https://<project-ref>.supabase.co/functions/v1/epay-webhook
+   ```
+
+   Subscribe to `payment.succeeded`, `payment.failed`, `payment.canceled`, and `payment.expired`. Copy the endpoint signing secret (`whsec_...`) into the Supabase `EPAY_WEBHOOK_SECRET` secret. The ePay webhook points to Supabase, so it does not require a custom website domain or the Vercel domain to be registered with ePay.
+
+4. Open **Owner → Promote a property**, select ePay, and complete a sandbox transaction. The signed webhook confirms the payment and moves the promotion into the existing admin approval queue. Declined attempts can be retried on ePay checkout; canceled and expired payments are not treated as paid. Do not treat browser return parameters as proof of payment.
+
+The ePay REST API creates hosted checkouts with amounts in minor units (LKR 200 is `20000`). The webhook validates its HMAC signature, environment, order, amount, and currency before updating payment status. The previous PayHere migration is retained for migration history and existing records; the current checkout uses ePay.
 
 ### Provision the first administrator
 

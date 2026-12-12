@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Alert, ContentFadeIn, LoadingRegion, PageTitle, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonHeading, SkeletonParagraph, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
 import {
-  createFeaturedPropertyPayHereCheckout,
+  createFeaturedPropertyEpayCheckout,
   getOwnerFeaturedPropertyPayment,
   getOwnerFeaturedPropertyPayments,
   getOwnerFeaturedProperties,
@@ -59,7 +59,7 @@ export function FeaturedListingPage() {
   const [selectedProofFile, setSelectedProofFile] = useState<File | null>(null)
   const [selectedStartDate, setSelectedStartDate] = useState('')
   const [selectedDateRange, setSelectedDateRange] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState<'bank_transfer' | 'payhere'>('bank_transfer')
+  const [paymentMethod, setPaymentMethod] = useState<'bank_transfer' | 'epay'>('bank_transfer')
   const [minimumStartDate] = useState(() => getLocalDateInputValue(new Date()))
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -121,15 +121,15 @@ export function FeaturedListingPage() {
             if (payment.status === 'paid') {
               setPromotions(await getOwnerFeaturedProperties(profile.uid))
               if (!active) return
-              setMessage('PayHere confirmed your payment. Your property promotion is now awaiting administrator approval.')
+              setMessage('ePay confirmed your payment. Your property promotion is now awaiting administrator approval.')
               return
             }
             if (payment.status === 'failed' || payment.status === 'cancelled') {
-              setMessage('PayHere did not complete this payment. You can try again or choose bank transfer.')
+              setMessage('ePay did not complete this payment. You can try again or choose bank transfer.')
               return
             }
             if (payment.status === 'disputed') {
-              setError('PayHere reported this payment as charged back. Contact support before trying again.')
+              setError('The payment provider reported this payment as charged back. Contact support before trying again.')
               setMessage('')
               return
             }
@@ -137,7 +137,7 @@ export function FeaturedListingPage() {
           await new Promise((resolve) => window.setTimeout(resolve, 2000))
         }
         if (active) {
-          setMessage('PayHere has not confirmed the payment yet. This page will show the promotion after confirmation; you can refresh in a moment.')
+          setMessage('ePay has not confirmed the payment yet. This page will show the promotion after confirmation; you can refresh in a moment.')
         }
       } catch (issue) {
         if (active) {
@@ -205,7 +205,7 @@ export function FeaturedListingPage() {
     }
   }
 
-  async function submitPayHerePayment(propertyId: string) {
+  async function submitEpayPayment(propertyId: string) {
     if (!selectedStartDate || selectedStartDate < getLocalDateInputValue(new Date())) {
       setError('Choose today or a future date for the promotion start.')
       return
@@ -214,20 +214,12 @@ export function FeaturedListingPage() {
     setError('')
     setMessage('')
     try {
-      const checkout = await createFeaturedPropertyPayHereCheckout(propertyId, selectedStartDate)
-      const form = document.createElement('form')
-      form.method = 'post'
-      form.action = checkout.actionUrl
-      for (const [name, value] of Object.entries(checkout.fields)) {
-        const input = document.createElement('input')
-        input.type = 'hidden'
-        input.name = name
-        input.value = value
-        form.appendChild(input)
+      const checkout = await createFeaturedPropertyEpayCheckout(propertyId, selectedStartDate)
+      const checkoutUrl = new URL(checkout.checkoutUrl)
+      if (!['https://sandbox-pay.epay.lk', 'https://pay.epay.lk'].includes(checkoutUrl.origin)) {
+        throw new Error('ePay returned an unexpected checkout URL.')
       }
-      document.body.appendChild(form)
-      form.submit()
-      form.remove()
+      window.location.assign(checkoutUrl.toString())
     } catch (issue) {
       setError(getAppErrorMessage(issue))
       setBusyPropertyId('')
@@ -251,7 +243,7 @@ export function FeaturedListingPage() {
         <div className="flex items-center gap-2 text-[#a95636]"><Sparkles size={20} /><h2 className="text-lg font-bold">How property promotion works</h2></div>
         <ol className="mt-4 grid gap-2 text-sm leading-6 text-slate-600 sm:grid-cols-2">
           <li>1. Choose an eligible property and select Promote property.</li>
-          <li>2. Choose bank transfer or pay securely with PayHere.</li>
+          <li>2. Choose bank transfer or pay securely with ePay.</li>
           <li>3. Choose a start date. For bank transfer, upload your transfer screenshot.</li>
           <li>4. After payment verification and administrator approval, the property is promoted for 7 days.</li>
         </ol>
@@ -301,14 +293,14 @@ export function FeaturedListingPage() {
                     {scheduled && promotion && <p className="mt-1 text-xs text-[#a95636]">Property promotion scheduled to start {formatListingDate(promotion.startsAt)}.</p>}
                     {pending && (
                       <p className="mt-1 text-xs text-amber-700">
-                        {promotion?.paymentMethod === 'payhere'
-                          ? 'PayHere payment verified; waiting for administrator approval.'
+                        {promotion?.paymentMethod !== 'bank_transfer'
+                          ? 'Online payment verified; waiting for administrator approval.'
                           : 'Payment proof submitted; waiting for administrator approval.'}
                       </p>
                     )}
-                    {checkoutPending && <p className="mt-1 text-xs text-amber-700">PayHere checkout is awaiting confirmation.</p>}
+                    {checkoutPending && <p className="mt-1 text-xs text-amber-700">ePay checkout is awaiting confirmation.</p>}
                     {promotion?.status === 'rejected' && promotion.rejectionReason && <p className="mt-1 text-xs text-rose-700">{promotion.rejectionReason}</p>}
-                    {latestPayment?.status === 'disputed' && <p className="mt-1 text-xs text-rose-700">PayHere reported a chargeback. Contact support before making another payment.</p>}
+                    {latestPayment?.status === 'disputed' && <p className="mt-1 text-xs text-rose-700">The payment provider reported a chargeback. Contact support before making another payment.</p>}
                   </div>
                   {active ? (
                     <StatusPill tone="green"><CheckCircle2 className="mr-1 inline" size={14} /> Promotion active</StatusPill>
@@ -321,7 +313,7 @@ export function FeaturedListingPage() {
                       type="button"
                       onClick={() => {
                         setError('')
-                        setPaymentMethod('payhere')
+                        setPaymentMethod('epay')
                         setSelectedProofFile(null)
                         setSelectedStartDate(latestPayment.startDate)
                         setSelectedDateRange(formatPromotionRange(latestPayment.startDate))
@@ -329,7 +321,7 @@ export function FeaturedListingPage() {
                       }}
                       className={primaryButtonClass}
                     >
-                      Resume PayHere checkout
+                      Resume ePay checkout
                     </button>
                   ) : (
                     <button
@@ -363,11 +355,11 @@ export function FeaturedListingPage() {
                         </button>
                         <button
                           type="button"
-                          aria-pressed={paymentMethod === 'payhere'}
-                          onClick={() => setPaymentMethod('payhere')}
-                          className={paymentMethod === 'payhere' ? primaryButtonClass : secondaryButtonClass}
+                          aria-pressed={paymentMethod === 'epay'}
+                          onClick={() => setPaymentMethod('epay')}
+                          className={paymentMethod === 'epay' ? primaryButtonClass : secondaryButtonClass}
                         >
-                          Pay with PayHere
+                          Pay with ePay
                         </button>
                       </div>
                     </div>
@@ -427,14 +419,14 @@ export function FeaturedListingPage() {
                     </>
                     ) : (
                     <div className="md:col-span-2">
-                      <h4 className="font-bold text-slate-900">Pay securely with PayHere</h4>
-                      <p className="mt-1 text-sm leading-6 text-slate-500">Pay LKR 200 for a 7-day property promotion. Card details are entered on PayHere and are never handled by BoardMate.</p>
+                      <h4 className="font-bold text-slate-900">Pay securely with ePay</h4>
+                      <p className="mt-1 text-sm leading-6 text-slate-500">Pay LKR 200 for a 7-day property promotion. Card details are entered on ePay’s hosted checkout and are never handled by BoardMate.</p>
                       {checkoutPending && (
                         <p className="mt-3 text-sm text-amber-700">Resume the pending checkout using its original promotion start date. Do not start a second payment.</p>
                       )}
-                      <label htmlFor={`payhere-promotion-start-${propertyId}`} className="mt-4 block text-sm font-bold text-slate-900">Promotion start date</label>
+                      <label htmlFor={`epay-promotion-start-${propertyId}`} className="mt-4 block text-sm font-bold text-slate-900">Promotion start date</label>
                       <input
-                        id={`payhere-promotion-start-${propertyId}`}
+                        id={`epay-promotion-start-${propertyId}`}
                         type="date"
                         value={selectedStartDate}
                         min={minimumStartDate}
@@ -451,11 +443,11 @@ export function FeaturedListingPage() {
                       {selectedDateRange && <p className="mt-2 text-sm font-semibold text-[#a95636]" role="status">{selectedDateRange}</p>}
                       <button
                         type="button"
-                        onClick={() => void submitPayHerePayment(propertyId)}
+                        onClick={() => void submitEpayPayment(propertyId)}
                         disabled={!selectedStartDate || busyPropertyId === propertyId}
                         className={`${primaryButtonClass} mt-4 w-full`}
                       >
-                        {busyPropertyId === propertyId ? 'Opening PayHere…' : checkoutPending ? 'Resume PayHere checkout' : 'Continue to PayHere'}
+                        {busyPropertyId === propertyId ? 'Opening ePay…' : checkoutPending ? 'Resume ePay checkout' : 'Continue to ePay'}
                       </button>
                     </div>
                     )}

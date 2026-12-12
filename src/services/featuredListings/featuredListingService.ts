@@ -69,22 +69,21 @@ export async function getOwnerFeaturedPropertyPayment(
   return data ? fromDatabaseRow<FeaturedPropertyPaymentDocument>(data) : null
 }
 
-export interface PayHereCheckout {
-  actionUrl: string
-  fields: Record<string, string>
+export interface EpayCheckout {
+  checkoutUrl: string
 }
 
-export async function createFeaturedPropertyPayHereCheckout(
+export async function createFeaturedPropertyEpayCheckout(
   propertyId: string,
   startDate: string,
-): Promise<PayHereCheckout> {
+): Promise<EpayCheckout> {
   const { data, error } = await (await getSupabaseClient())
-    .functions.invoke<PayHereCheckout>('payhere-checkout', {
+    .functions.invoke<EpayCheckout>('epay-checkout', {
       body: { propertyId, startDate },
     })
   if (error) throw error
-  if (!data?.actionUrl || !data.fields) {
-    throw new Error('PayHere did not return checkout details.')
+  if (!data?.checkoutUrl) {
+    throw new Error('ePay did not return a checkout URL.')
   }
   return data
 }
