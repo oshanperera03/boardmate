@@ -1,6 +1,10 @@
 import { getSupabaseClient } from '../supabase/config'
 import { fromDatabaseRow } from '../supabase/helpers'
-import type { FeaturedPropertyDocument, LegacyFeaturedListingDocument } from '../../types/featuredProperty'
+import type {
+  FeaturedPropertyDocument,
+  FeaturedPropertyPaymentDocument,
+  LegacyFeaturedListingDocument,
+} from '../../types/featuredProperty'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomDocument } from '../../types/room'
 import { toProfile } from '../users/userService'
@@ -37,6 +41,52 @@ export async function getOwnerFeaturedProperties(ownerId: string): Promise<Featu
     .order('payment_marked_at', { ascending: false })
   if (error) throw error
   return (data ?? []).map((row) => fromDatabaseRow<FeaturedPropertyDocument>(row))
+}
+
+export async function getOwnerFeaturedPropertyPayments(
+  ownerId: string,
+): Promise<FeaturedPropertyPaymentDocument[]> {
+  const { data, error } = await (await getSupabaseClient())
+    .from('featured_property_payments')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .order('updated_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map((row) => fromDatabaseRow<FeaturedPropertyPaymentDocument>(row))
+}
+
+export async function getOwnerFeaturedPropertyPayment(
+  ownerId: string,
+  orderId: string,
+): Promise<FeaturedPropertyPaymentDocument | null> {
+  const { data, error } = await (await getSupabaseClient())
+    .from('featured_property_payments')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .eq('order_id', orderId)
+    .maybeSingle()
+  if (error) throw error
+  return data ? fromDatabaseRow<FeaturedPropertyPaymentDocument>(data) : null
+}
+
+export interface PayHereCheckout {
+  actionUrl: string
+  fields: Record<string, string>
+}
+
+export async function createFeaturedPropertyPayHereCheckout(
+  propertyId: string,
+  startDate: string,
+): Promise<PayHereCheckout> {
+  const { data, error } = await (await getSupabaseClient())
+    .functions.invoke<PayHereCheckout>('payhere-checkout', {
+      body: { propertyId, startDate },
+    })
+  if (error) throw error
+  if (!data?.actionUrl || !data.fields) {
+    throw new Error('PayHere did not return checkout details.')
+  }
+  return data
 }
 
 export async function getPendingFeaturedProperties(): Promise<FeaturedPropertyDocument[]> {

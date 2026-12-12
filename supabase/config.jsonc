@@ -453,6 +453,12 @@
     // },
   },
 
+  "functions": {
+    "payhere-notify": {
+      "verify_jwt": false
+    }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,

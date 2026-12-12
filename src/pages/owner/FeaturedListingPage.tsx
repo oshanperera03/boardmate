@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Building2, CheckCircle2, Clock3, Sparkles } from 'lucide-react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Alert, ContentFadeIn, LoadingRegion, PageTitle, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonHeading, SkeletonParagraph, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
 import {
+  createFeaturedPropertyPayHereCheckout,
+  getOwnerFeaturedPropertyPayment,
+  getOwnerFeaturedPropertyPayments,
   getOwnerFeaturedProperties,
   removeFeaturedPaymentProof,
   submitFeaturedPropertyPromotion,
@@ -11,7 +14,10 @@ import {
 } from '../../services/featuredListings/featuredListingService'
 import { getOwnerProperties } from '../../services/properties/propertyService'
 import { getOwnerRooms } from '../../services/rooms/roomService'
-import type { FeaturedPropertyDocument } from '../../types/featuredProperty'
+import type {
+  FeaturedPropertyDocument,
+  FeaturedPropertyPaymentDocument,
+} from '../../types/featuredProperty'
 import type { PropertyDocument } from '../../types/property'
 import type { RoomDocument } from '../../types/room'
 import { getAppErrorMessage } from '../../utils/validation'
@@ -42,15 +48,18 @@ function formatPromotionRange(startDate: string): string {
 
 export function FeaturedListingPage() {
   const { profile } = useAuth()
+  const [searchParams] = useSearchParams()
   const [rooms, setRooms] = useState<RoomDocument[]>([])
   const [properties, setProperties] = useState<PropertyDocument[]>([])
   const [promotions, setPromotions] = useState<FeaturedPropertyDocument[]>([])
+  const [payments, setPayments] = useState<FeaturedPropertyPaymentDocument[]>([])
   const [activePropertyIds, setActivePropertyIds] = useState<string[]>([])
   const [scheduledPropertyIds, setScheduledPropertyIds] = useState<string[]>([])
   const [selectedPropertyId, setSelectedPropertyId] = useState('')
   const [selectedProofFile, setSelectedProofFile] = useState<File | null>(null)
   const [selectedStartDate, setSelectedStartDate] = useState('')
   const [selectedDateRange, setSelectedDateRange] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState<'bank_transfer' | 'payhere'>('bank_transfer')
   const [minimumStartDate] = useState(() => getLocalDateInputValue(new Date()))
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -64,11 +73,13 @@ export function FeaturedListingPage() {
       getOwnerRooms(profile.uid),
       getOwnerProperties(profile.uid),
       getOwnerFeaturedProperties(profile.uid),
+      getOwnerFeaturedPropertyPayments(profile.uid),
     ])
-      .then(([roomItems, propertyItems, promotionItems]) => {
+      .then(([roomItems, propertyItems, promotionItems, paymentItems]) => {
         setRooms(roomItems)
         setProperties(propertyItems)
         setPromotions(promotionItems)
+        setPayments(paymentItems)
         const now = Date.now()
         setActivePropertyIds(promotionItems
           .filter((promotion) => promotion.status === 'approved'
@@ -87,6 +98,57 @@ export function FeaturedListingPage() {
       .finally(() => setLoading(false))
   }, [profile?.uid])
 
+  const returnedOrderId = searchParams.get('order_id')
+  const paymentResult = searchParams.get('payment')
+  useEffect(() => {
+    if (
+      !profile?.uid ||
+      !returnedOrderId ||
+      (paymentResult !== 'returned' && paymentResult !== 'cancelled')
+    ) return
+
+    let active = true
+    void (async () => {
+      try {
+        for (let attempt = 0; attempt < 10; attempt += 1) {
+          const payment = await getOwnerFeaturedPropertyPayment(profile.uid, returnedOrderId)
+          if (!active) return
+          if (payment) {
+            setPayments((current) => [
+              payment,
+              ...current.filter((item) => item.orderId !== payment.orderId),
+            ])
+            if (payment.status === 'paid') {
+              setPromotions(await getOwnerFeaturedProperties(profile.uid))
+              if (!active) return
+              setMessage('PayHere confirmed your payment. Your property promotion is now awaiting administrator approval.')
+              return
+            }
+            if (payment.status === 'failed' || payment.status === 'cancelled') {
+              setMessage('PayHere did not complete this payment. You can try again or choose bank transfer.')
+              return
+            }
+            if (payment.status === 'disputed') {
+              setError('PayHere reported this payment as charged back. Contact support before trying again.')
+              setMessage('')
+              return
+            }
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 2000))
+        }
+        if (active) {
+          setMessage('PayHere has not confirmed the payment yet. This page will show the promotion after confirmation; you can refresh in a moment.')
+        }
+      } catch (issue) {
+        if (active) {
+          setMessage('')
+          setError(getAppErrorMessage(issue))
+        }
+      }
+    })()
+    return () => { active = false }
+  }, [profile?.uid, paymentResult, returnedOrderId])
+
   const eligibleRoomCounts = new Map<string, number>()
   for (const room of rooms) {
     if (!room.isActive || room.availableSpaces <= 0 || room.availabilityStatus !== 'available') continue
@@ -96,6 +158,7 @@ export function FeaturedListingPage() {
     property.approvalStatus === 'approved' && Boolean(property.id && eligibleRoomCounts.has(property.id)),
   )
   const promotionByPropertyId = new Map(promotions.map((promotion) => [promotion.propertyId, promotion]))
+  const paymentByPropertyId = new Map(payments.map((payment) => [payment.propertyId, payment]))
 
   async function submitPayment(propertyId: string) {
     if (!profile?.uid) {
@@ -142,6 +205,35 @@ export function FeaturedListingPage() {
     }
   }
 
+  async function submitPayHerePayment(propertyId: string) {
+    if (!selectedStartDate || selectedStartDate < getLocalDateInputValue(new Date())) {
+      setError('Choose today or a future date for the promotion start.')
+      return
+    }
+    setBusyPropertyId(propertyId)
+    setError('')
+    setMessage('')
+    try {
+      const checkout = await createFeaturedPropertyPayHereCheckout(propertyId, selectedStartDate)
+      const form = document.createElement('form')
+      form.method = 'post'
+      form.action = checkout.actionUrl
+      for (const [name, value] of Object.entries(checkout.fields)) {
+        const input = document.createElement('input')
+        input.type = 'hidden'
+        input.name = name
+        input.value = value
+        form.appendChild(input)
+      }
+      document.body.appendChild(form)
+      form.submit()
+      form.remove()
+    } catch (issue) {
+      setError(getAppErrorMessage(issue))
+      setBusyPropertyId('')
+    }
+  }
+
   if (!profile || profile.role !== 'owner') return <Alert>Only boarding owners can request property promotions.</Alert>
 
   return (
@@ -159,9 +251,9 @@ export function FeaturedListingPage() {
         <div className="flex items-center gap-2 text-[#a95636]"><Sparkles size={20} /><h2 className="text-lg font-bold">How property promotion works</h2></div>
         <ol className="mt-4 grid gap-2 text-sm leading-6 text-slate-600 sm:grid-cols-2">
           <li>1. Choose an eligible property and select Promote property.</li>
-          <li>2. Transfer LKR 200 using the bank details shown for that property.</li>
-          <li>3. Choose a start date and upload your transfer screenshot.</li>
-          <li>4. After administrator approval, the property card is promoted for 7 days.</li>
+          <li>2. Choose bank transfer or pay securely with PayHere.</li>
+          <li>3. Choose a start date. For bank transfer, upload your transfer screenshot.</li>
+          <li>4. After payment verification and administrator approval, the property is promoted for 7 days.</li>
         </ol>
       </section>
 
@@ -196,6 +288,8 @@ export function FeaturedListingPage() {
             const active = activePropertyIds.includes(propertyId)
             const scheduled = scheduledPropertyIds.includes(propertyId)
             const pending = promotion?.status === 'pending'
+            const latestPayment = paymentByPropertyId.get(propertyId)
+            const checkoutPending = latestPayment?.status === 'pending'
             return (
               <article key={propertyId} className="rounded-xl border border-slate-200 bg-white p-5">
                 <div className="flex flex-wrap items-center justify-between gap-4">
@@ -205,8 +299,16 @@ export function FeaturedListingPage() {
                     <p className="mt-1 text-sm text-slate-500">{property.location.address}</p>
                     {active && <p className="mt-1 text-xs text-emerald-700">Property promotion active until {formatListingDate(promotion?.expiresAt ?? null)}.</p>}
                     {scheduled && promotion && <p className="mt-1 text-xs text-[#a95636]">Property promotion scheduled to start {formatListingDate(promotion.startsAt)}.</p>}
-                    {pending && <p className="mt-1 text-xs text-amber-700">Payment proof submitted; waiting for administrator approval.</p>}
+                    {pending && (
+                      <p className="mt-1 text-xs text-amber-700">
+                        {promotion?.paymentMethod === 'payhere'
+                          ? 'PayHere payment verified; waiting for administrator approval.'
+                          : 'Payment proof submitted; waiting for administrator approval.'}
+                      </p>
+                    )}
+                    {checkoutPending && <p className="mt-1 text-xs text-amber-700">PayHere checkout is awaiting confirmation.</p>}
                     {promotion?.status === 'rejected' && promotion.rejectionReason && <p className="mt-1 text-xs text-rose-700">{promotion.rejectionReason}</p>}
+                    {latestPayment?.status === 'disputed' && <p className="mt-1 text-xs text-rose-700">PayHere reported a chargeback. Contact support before making another payment.</p>}
                   </div>
                   {active ? (
                     <StatusPill tone="green"><CheckCircle2 className="mr-1 inline" size={14} /> Promotion active</StatusPill>
@@ -214,6 +316,21 @@ export function FeaturedListingPage() {
                     <StatusPill tone="amber"><Clock3 className="mr-1 inline" size={14} /> Awaiting review</StatusPill>
                   ) : scheduled ? (
                     <StatusPill tone="blue"><Clock3 className="mr-1 inline" size={14} /> Scheduled</StatusPill>
+                  ) : checkoutPending ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError('')
+                        setPaymentMethod('payhere')
+                        setSelectedProofFile(null)
+                        setSelectedStartDate(latestPayment.startDate)
+                        setSelectedDateRange(formatPromotionRange(latestPayment.startDate))
+                        setSelectedPropertyId(propertyId)
+                      }}
+                      className={primaryButtonClass}
+                    >
+                      Resume PayHere checkout
+                    </button>
                   ) : (
                     <button
                       type="button"
@@ -222,6 +339,7 @@ export function FeaturedListingPage() {
                         setSelectedProofFile(null)
                         setSelectedStartDate('')
                         setSelectedDateRange('')
+                        setPaymentMethod('bank_transfer')
                         setSelectedPropertyId((current) => current === propertyId ? '' : propertyId)
                       }}
                       className={primaryButtonClass}
@@ -232,6 +350,29 @@ export function FeaturedListingPage() {
                 </div>
                 {selectedPropertyId === propertyId && (
                   <div className="mt-5 grid gap-5 rounded-xl bg-slate-50 p-5 md:grid-cols-2">
+                    <div className="md:col-span-2">
+                      <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a payment method">
+                        <button
+                          type="button"
+                          aria-pressed={paymentMethod === 'bank_transfer'}
+                          disabled={checkoutPending}
+                          onClick={() => setPaymentMethod('bank_transfer')}
+                          className={`${paymentMethod === 'bank_transfer' ? primaryButtonClass : secondaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
+                        >
+                          Bank transfer
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={paymentMethod === 'payhere'}
+                          onClick={() => setPaymentMethod('payhere')}
+                          className={paymentMethod === 'payhere' ? primaryButtonClass : secondaryButtonClass}
+                        >
+                          Pay with PayHere
+                        </button>
+                      </div>
+                    </div>
+                    {paymentMethod === 'bank_transfer' ? (
+                    <>
                     <div className="text-sm">
                       <h4 className="font-bold text-slate-900">Bank transfer details</h4>
                       <p className="mt-1 text-slate-500">Transfer LKR 200 to promote this property for 7 days.</p>
@@ -283,6 +424,41 @@ export function FeaturedListingPage() {
                         {busyPropertyId === propertyId ? 'Uploading proof…' : 'Submit payment proof'}
                       </button>
                     </div>
+                    </>
+                    ) : (
+                    <div className="md:col-span-2">
+                      <h4 className="font-bold text-slate-900">Pay securely with PayHere</h4>
+                      <p className="mt-1 text-sm leading-6 text-slate-500">Pay LKR 200 for a 7-day property promotion. Card details are entered on PayHere and are never handled by BoardMate.</p>
+                      {checkoutPending && (
+                        <p className="mt-3 text-sm text-amber-700">Resume the pending checkout using its original promotion start date. Do not start a second payment.</p>
+                      )}
+                      <label htmlFor={`payhere-promotion-start-${propertyId}`} className="mt-4 block text-sm font-bold text-slate-900">Promotion start date</label>
+                      <input
+                        id={`payhere-promotion-start-${propertyId}`}
+                        type="date"
+                        value={selectedStartDate}
+                        min={minimumStartDate}
+                        onChange={(event) => {
+                          const startDate = event.currentTarget.value
+                          setSelectedStartDate(startDate)
+                          setSelectedDateRange(startDate ? formatPromotionRange(startDate) : '')
+                          setError('')
+                        }}
+                        required
+                        disabled={checkoutPending}
+                        className="mt-3 h-11 w-full rounded-lg border border-[#e8e1d8] bg-white px-3 text-sm text-slate-700 focus:border-[#d36a45] focus:outline-none focus:ring-4 focus:ring-[#d36a45]/15"
+                      />
+                      {selectedDateRange && <p className="mt-2 text-sm font-semibold text-[#a95636]" role="status">{selectedDateRange}</p>}
+                      <button
+                        type="button"
+                        onClick={() => void submitPayHerePayment(propertyId)}
+                        disabled={!selectedStartDate || busyPropertyId === propertyId}
+                        className={`${primaryButtonClass} mt-4 w-full`}
+                      >
+                        {busyPropertyId === propertyId ? 'Opening PayHere…' : checkoutPending ? 'Resume PayHere checkout' : 'Continue to PayHere'}
+                      </button>
+                    </div>
+                    )}
                   </div>
                 )}
               </article>

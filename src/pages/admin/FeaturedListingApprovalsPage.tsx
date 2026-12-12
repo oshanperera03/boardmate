@@ -118,7 +118,7 @@ export function FeaturedListingApprovalsPage() {
       <PageTitle
         eyebrow="Administrator workspace"
         title="Property promotion approvals"
-        description="Review owner payment screenshots and scheduled start dates. Approved property cards appear before standard search results for 7 days."
+        description="Review bank-transfer screenshots or PayHere-confirmed payments and scheduled start dates. Approved property cards appear before standard search results for 7 days."
         action={<StatusPill tone="blue">LKR 200 · 7 days</StatusPill>}
       />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
@@ -164,6 +164,12 @@ export function FeaturedListingApprovalsPage() {
                   <img src={paymentProofUrl} alt={`Payment proof for ${propertyName}`} className="max-h-80 rounded-lg border border-slate-200 object-contain" />
                   <span className="mt-2 block text-sm font-semibold text-[#a95636]">Open full payment screenshot</span>
                 </a>
+              ) : promotion.paymentMethod === 'payhere' ? (
+                <div className="mt-4">
+                  <Alert type="success">
+                    PayHere verified this payment server-side{promotion.paymentOrderId ? ` (order ${promotion.paymentOrderId})` : ''}.
+                  </Alert>
+                </div>
               ) : (
                 <div className="mt-4"><Alert>There is no payment screenshot attached to this older request.</Alert></div>
               )}

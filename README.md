@@ -9,6 +9,7 @@ Boardmate is a role-based boarding discovery and booking platform for students a
 - Boarding owner registration and approval workflow
 - Owner property, room, availability, and booking management
 - Featured listing requests and administrator review
+- PayHere sandbox/live checkout for featured-property promotions, alongside bank transfer
 - Role-restricted student, owner, and administrator dashboards
 - Supabase Authentication, Postgres, Realtime, and Storage
 
@@ -36,6 +37,32 @@ Boardmate is a role-based boarding discovery and booking platform for students a
 5. In **Authentication → URL Configuration**, set the site URL and redirect allow list for your app.
 
 The app checks that the Supabase PostgREST API can read the application schema when it starts. A startup warning means the URL/key is wrong or the SQL migration has not been applied.
+
+### PayHere featured-property payments
+
+The existing bank-transfer and screenshot-review option remains available. Owners can also pay the LKR 200 promotion fee through PayHere; a verified PayHere payment creates the same administrator-review request. The browser never receives the PayHere Merchant Secret, and returning from PayHere alone does not count as payment confirmation.
+
+1. Apply the latest Supabase database migration, then deploy both Edge Functions:
+
+   ```sh
+   npx supabase db push
+   npx supabase functions deploy payhere-checkout
+   npx supabase functions deploy payhere-notify
+   ```
+
+2. In the Supabase Dashboard, set these **Edge Function secrets** (do not add them to `.env.local`, frontend variables, or source control):
+
+   - `PAYHERE_MERCHANT_ID` — your sandbox merchant ID while testing
+   - `PAYHERE_MERCHANT_SECRET` — the secret generated for your website domain in PayHere
+   - `PAYHERE_MODE` — `sandbox` for testing; use `live` only when ready for real payments
+   - `BOARDMATE_APP_URL` — the public HTTPS origin of the deployed app, without a path
+
+   `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are provided to deployed Supabase Edge Functions by Supabase.
+
+3. In the PayHere sandbox merchant portal, register/approve the same domain used for `BOARDMATE_APP_URL` and use the Merchant Secret issued for that domain. PayHere needs a publicly reachable notification endpoint; local `localhost` URLs will not receive payment notifications.
+4. Open **Owner → Promote a property**, select PayHere, and complete a sandbox transaction. The verified server notification updates the payment record; the promotion then appears in the existing admin approval queue. Test failed/cancelled payments too. Do not treat PayHere’s browser return page as proof of payment.
+
+The PayHere payment notification is signature-checked against the Merchant Secret and matched against the stored order amount/currency before any payment or promotion status is changed.
 
 ### Provision the first administrator
 
