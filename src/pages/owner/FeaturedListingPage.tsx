@@ -8,6 +8,7 @@ import {
   getOwnerFeaturedPropertyPayment,
   getOwnerFeaturedPropertyPayments,
   getOwnerFeaturedProperties,
+  reconcileFeaturedPropertyEpayPayment,
   removeFeaturedPaymentProof,
   submitFeaturedPropertyPromotion,
   uploadFeaturedPaymentProof,
@@ -110,6 +111,16 @@ export function FeaturedListingPage() {
     let active = true
     void (async () => {
       try {
+        let reconciliationError = ''
+        try {
+          const currentPayment = await getOwnerFeaturedPropertyPayment(profile.uid, returnedOrderId)
+          if (currentPayment?.status === 'pending' && currentPayment.gatewayPaymentId?.startsWith('pay_')) {
+            await reconcileFeaturedPropertyEpayPayment(returnedOrderId)
+          }
+        } catch (issue) {
+          reconciliationError = getAppErrorMessage(issue)
+        }
+
         for (let attempt = 0; attempt < 10; attempt += 1) {
           const payment = await getOwnerFeaturedPropertyPayment(profile.uid, returnedOrderId)
           if (!active) return
@@ -121,10 +132,12 @@ export function FeaturedListingPage() {
             if (payment.status === 'paid') {
               setPromotions(await getOwnerFeaturedProperties(profile.uid))
               if (!active) return
+              setError('')
               setMessage('ePay confirmed your payment. Your property promotion is now awaiting administrator approval.')
               return
             }
             if (payment.status === 'failed' || payment.status === 'cancelled') {
+              setError('')
               setMessage('ePay did not complete this payment. You can try again or choose bank transfer.')
               return
             }
@@ -138,6 +151,9 @@ export function FeaturedListingPage() {
         }
         if (active) {
           setMessage('ePay has not confirmed the payment yet. This page will show the promotion after confirmation; you can refresh in a moment.')
+          if (reconciliationError) {
+            setError(`Could not verify the ePay payment with the server. ${reconciliationError}`)
+          }
         }
       } catch (issue) {
         if (active) {
@@ -206,6 +222,11 @@ export function FeaturedListingPage() {
   }
 
   async function submitEpayPayment(propertyId: string) {
+    const ownerId = profile?.uid
+    if (!ownerId) {
+      setError('Sign in as the property owner to continue.')
+      return
+    }
     if (!selectedStartDate || selectedStartDate < getLocalDateInputValue(new Date())) {
       setError('Choose today or a future date for the promotion start.')
       return
@@ -214,6 +235,30 @@ export function FeaturedListingPage() {
     setError('')
     setMessage('')
     try {
+      const pendingPayment = paymentByPropertyId.get(propertyId)
+      if (pendingPayment?.status === 'pending' && pendingPayment.gatewayPaymentId?.startsWith('pay_')) {
+        const status = await reconcileFeaturedPropertyEpayPayment(pendingPayment.orderId)
+        if (status === 'paid') {
+          const [paymentItems, promotionItems] = await Promise.all([
+            getOwnerFeaturedPropertyPayments(ownerId),
+            getOwnerFeaturedProperties(ownerId),
+          ])
+          setPayments(paymentItems)
+          setPromotions(promotionItems)
+          setSelectedPropertyId('')
+          setError('')
+          setMessage('ePay confirmed your payment. Your property promotion is now awaiting administrator approval.')
+          return
+        }
+        if (status === 'failed' || status === 'cancelled') {
+          setPayments(await getOwnerFeaturedPropertyPayments(ownerId))
+          setSelectedPropertyId('')
+          setError('')
+          setMessage('The previous ePay checkout is no longer active. Start a new payment when ready.')
+          return
+        }
+      }
+
       const checkout = await createFeaturedPropertyEpayCheckout(propertyId, selectedStartDate)
       const checkoutUrl = new URL(checkout.checkoutUrl)
       if (!['https://sandbox-pay.epay.lk', 'https://pay.epay.lk'].includes(checkoutUrl.origin)) {
@@ -222,6 +267,7 @@ export function FeaturedListingPage() {
       window.location.assign(checkoutUrl.toString())
     } catch (issue) {
       setError(getAppErrorMessage(issue))
+    } finally {
       setBusyPropertyId('')
     }
   }

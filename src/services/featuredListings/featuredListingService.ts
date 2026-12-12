@@ -73,6 +73,8 @@ export interface EpayCheckout {
   checkoutUrl: string
 }
 
+export type EpayPaymentStatus = 'pending' | 'paid' | 'failed' | 'cancelled' | 'disputed'
+
 export async function createFeaturedPropertyEpayCheckout(
   propertyId: string,
   startDate: string,
@@ -86,6 +88,20 @@ export async function createFeaturedPropertyEpayCheckout(
     throw new Error('ePay did not return a checkout URL.')
   }
   return data
+}
+
+export async function reconcileFeaturedPropertyEpayPayment(
+  orderId: string,
+): Promise<EpayPaymentStatus> {
+  const { data, error } = await (await getSupabaseClient())
+    .functions.invoke<{ status: EpayPaymentStatus }>('epay-payment-status', {
+      body: { orderId },
+    })
+  if (error) throw error
+  if (!data?.status) {
+    throw new Error('ePay did not return a payment status.')
+  }
+  return data.status
 }
 
 export async function getPendingFeaturedProperties(): Promise<FeaturedPropertyDocument[]> {

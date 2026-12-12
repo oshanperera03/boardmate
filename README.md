@@ -42,17 +42,18 @@ The app checks that the Supabase PostgREST API can read the application schema w
 
 The existing bank-transfer and screenshot-review option remains available. Owners can also pay the LKR 200 promotion fee through ePay hosted checkout; a verified ePay payment creates the same administrator-review request. Card details are entered on ePay and are never handled by Boardmate. Returning from checkout alone does not count as payment confirmation.
 
-1. Apply the latest Supabase database migrations, then deploy both Edge Functions:
+1. Apply the latest Supabase database migrations, then deploy all three Edge Functions:
 
    ```sh
    npx supabase db push
    npx supabase functions deploy epay-checkout
+   npx supabase functions deploy epay-payment-status
    npx supabase functions deploy epay-webhook
    ```
 
-   If deploying in the Supabase Dashboard instead of using the CLI, apply `20261212103500_epay_featured_property_payments.sql` in the SQL Editor if the earlier featured-payment migration is already applied. On a fresh database, apply the migrations in timestamp order. Do not rerun migrations that have already been applied. Deploy `epay-checkout` and `epay-webhook` from **Edge Functions** using the matching `index.ts` files in `supabase/functions/`; set `epay-webhook` to **not require JWT verification** because it is called by ePay, not by a signed-in browser. Remove the old deployed `payhere-checkout` and `payhere-notify` functions and delete their PayHere Edge Function secrets after the ePay functions are deployed.
+   If deploying in the Supabase Dashboard instead of using the CLI, apply `20261212103500_epay_featured_property_payments.sql` in the SQL Editor if the earlier featured-payment migration is already applied. On a fresh database, apply the migrations in timestamp order. Do not rerun migrations that have already been applied. Deploy `epay-checkout`, `epay-payment-status`, and `epay-webhook` from **Edge Functions** using the matching `index.ts` files in `supabase/functions/`; set `epay-webhook` to **not require JWT verification** because it is called by ePay, not by a signed-in browser. Remove the old deployed `payhere-checkout` and `payhere-notify` functions and delete their PayHere Edge Function secrets after the ePay functions are deployed.
 
-2. In the ePay sandbox dashboard, create an API secret key with the `payments:write` scope. In the Supabase Dashboard, set these **Edge Function secrets** (never add them to `.env.local`, frontend variables, or source control):
+2. In the ePay sandbox dashboard, create an API secret key with both `payments:write` and `payments:read` scopes. The read scope lets Boardmate verify a completed checkout from ePay if a webhook is delayed. In the Supabase Dashboard, set these **Edge Function secrets** (never add them to `.env.local`, frontend variables, or source control):
 
    - `EPAY_SECRET_KEY` — your ePay sandbox key (`sk_test_...`). The key prefix selects the matching ePay API environment.
    - `BOARDMATE_APP_URL` — the public HTTPS app origin, such as `https://boardmate-sooty.vercel.app`, with no path.
@@ -67,7 +68,7 @@ The existing bank-transfer and screenshot-review option remains available. Owner
 
    Subscribe to `payment.succeeded`, `payment.failed`, `payment.canceled`, and `payment.expired`. Copy the endpoint signing secret (`whsec_...`) into the Supabase `EPAY_WEBHOOK_SECRET` secret. The ePay webhook points to Supabase, so it does not require a custom website domain or the Vercel domain to be registered with ePay.
 
-4. Open **Owner → Promote a property**, select ePay, and complete a sandbox transaction. The signed webhook confirms the payment and moves the promotion into the existing admin approval queue. Declined attempts can be retried on ePay checkout; canceled and expired payments are not treated as paid. Do not treat browser return parameters as proof of payment.
+4. Open **Owner → Promote a property**, select ePay, and complete a sandbox transaction. The signed webhook confirms the payment and moves the promotion into the existing admin approval queue. When returning from checkout or resuming a pending checkout, Boardmate also verifies the payment status server-to-server with ePay. Declined attempts can be retried on ePay checkout; canceled and expired payments are not treated as paid. Do not treat browser return parameters as proof of payment.
 
 The ePay REST API creates hosted checkouts with amounts in minor units (LKR 200 is `20000`). The webhook validates its HMAC signature, environment, order, amount, and currency before updating payment status. The previous PayHere migration is retained for migration history and existing records; the current checkout uses ePay.
 
