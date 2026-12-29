@@ -23,7 +23,7 @@ export async function checkSupabaseConnection(): Promise<void> {
     throw new Error('Supabase URL and publishable key are required.')
   }
 
-  const response = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/rest/v1/properties?select=id&limit=0`, {
+  const response = await fetch(`${supabaseUrl.replace(/\/+$/, '')}/rest/v1/public_discoverable_properties?select=id&limit=0`, {
     headers: {
       apikey: supabasePublishableKey,
       Authorization: `Bearer ${supabasePublishableKey}`,
