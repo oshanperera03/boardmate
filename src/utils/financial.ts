@@ -17,7 +17,7 @@ export interface FinancialBreakdown {
 export function calculateFinancialBreakdown(input: FinancialBreakdownInput): FinancialBreakdown {
   const monthlyRent = Number(input.monthlyRent)
   const advanceMonths = Number(input.advanceMonths)
-  const commissionPercentage = Number(input.commissionPercentage ?? 10)
+  const commissionPercentage = Number(input.commissionPercentage ?? 0)
 
   if (!Number.isFinite(monthlyRent) || monthlyRent < 0) throw new Error('Monthly rent must be a valid non-negative amount.')
   if (!Number.isInteger(advanceMonths) || advanceMonths < 1) throw new Error('Advance period must be at least 1 month.')

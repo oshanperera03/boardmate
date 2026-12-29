@@ -1,16 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Building2, Check, Clock3, ShieldAlert, Sparkles, Users, X } from 'lucide-react'
+import { Check, Clock3, ShieldAlert, Sparkles, Users, X } from 'lucide-react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { ScrollReveal } from '../../components/animations/ScrollReveal'
 import { OwnerTable } from '../../components/admin/OwnerTable'
 import { Alert, ContentFadeIn, Field, LoadingRegion, PageTitle, PageTitleSkeleton, SkeletonBlock, SkeletonProfile, SkeletonStat, SkeletonTable, SkeletonWidget, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
 import {
-  getPendingBookingCommissionProofSummaries,
-  getPendingCreditRedemptionSummaries,
   subscribeToNotifications,
-  type PendingBookingCommissionProofSummaryResult,
-  type PendingCreditRedemptionSummaryResult,
 } from '../../services/bookings/bookingService'
 import { getPendingFeaturedProperties, getPendingLegacyFeaturedListings } from '../../services/featuredListings/featuredListingService'
 import { getPendingProperties, reviewProperty } from '../../services/properties/propertyService'
@@ -101,15 +97,8 @@ function RequestQueuePanel({
 export function AdminDashboard() {
   const { profile } = useAuth()
   const [users, setUsers] = useState<UserProfile[]>([])
-  const [pendingProperties, setPendingProperties] = useState<PropertyDocument[]>([])
-  const [propertyRequestsLoading, setPropertyRequestsLoading] = useState(true)
-  const [propertyRequestsError, setPropertyRequestsError] = useState(false)
   const [pendingOwnerApprovals, setPendingOwnerApprovals] = useState<UserProfile[] | null>(null)
   const [ownerApprovalsLoading, setOwnerApprovalsLoading] = useState(true)
-  const [creditRedemptionSummary, setCreditRedemptionSummary] = useState<PendingCreditRedemptionSummaryResult | null>(null)
-  const [creditRedemptionsLoading, setCreditRedemptionsLoading] = useState(true)
-  const [bookingPaymentSummary, setBookingPaymentSummary] = useState<PendingBookingCommissionProofSummaryResult | null>(null)
-  const [bookingPaymentsLoading, setBookingPaymentsLoading] = useState(true)
   const [propertyPromotionCount, setPropertyPromotionCount] = useState(0)
   const [propertyPromotionLoading, setPropertyPromotionLoading] = useState(true)
   const [propertyPromotionError, setPropertyPromotionError] = useState(false)
@@ -133,22 +122,10 @@ export function AdminDashboard() {
       .then((requests) => setLegacyPromotionCount(requests.length))
       .catch((issue: unknown) => { setLegacyPromotionError(true); setError(getAppErrorMessage(issue)) })
       .finally(() => setLegacyPromotionLoading(false))
-    getPendingProperties()
-      .then(setPendingProperties)
-      .catch((issue: unknown) => { setPropertyRequestsError(true); setError(getAppErrorMessage(issue)) })
-      .finally(() => setPropertyRequestsLoading(false))
     getPendingOwners()
       .then(setPendingOwnerApprovals)
       .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
       .finally(() => setOwnerApprovalsLoading(false))
-    getPendingCreditRedemptionSummaries()
-      .then(setCreditRedemptionSummary)
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
-      .finally(() => setCreditRedemptionsLoading(false))
-    getPendingBookingCommissionProofSummaries()
-      .then(setBookingPaymentSummary)
-      .catch((issue: unknown) => setError(getAppErrorMessage(issue)))
-      .finally(() => setBookingPaymentsLoading(false))
   }, [])
 
   useEffect(() => {
@@ -175,7 +152,6 @@ export function AdminDashboard() {
   const stats = [
     { label: 'Students', value: usersError ? '—' : students, icon: Users, tone: 'bg-[#fff0e6] text-[#a95636]', detail: usersError ? 'Could not load accounts' : 'Registered accounts', to: '/admin/users', loading, failed: usersError },
     { label: 'Owner accounts', value: usersError ? '—' : owners.length, icon: Users, tone: 'bg-[#f5ede4] text-[#514a44]', detail: usersError ? 'Could not load accounts' : `${approved} approved · ${pending} pending · ${rejected} rejected`, to: '/admin/users', loading, failed: usersError },
-    { label: 'Property requests', value: propertyRequestsError ? '—' : pendingProperties.length, icon: Building2, tone: 'bg-amber-50 text-amber-700', detail: propertyRequestsError ? 'Could not load requests' : 'Awaiting review', to: '/admin/properties', loading: propertyRequestsLoading },
     { label: 'Promotions to review', value: propertyPromotionError || legacyPromotionError ? '—' : propertyPromotionCount + legacyPromotionCount, icon: Sparkles, tone: 'bg-[#fff0e9] text-[#c85c35]', detail: propertyPromotionError || legacyPromotionError ? 'Could not load requests' : 'Payment proofs', to: '/admin/featured-listings', loading: propertyPromotionLoading || legacyPromotionLoading },
   ]
 
@@ -192,7 +168,6 @@ export function AdminDashboard() {
           </div>
           <div className="reveal-text reveal-text-delay-3 flex flex-wrap gap-2">
             <Link to="/admin/requests" className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#c85d3b] px-4 text-sm font-bold text-white transition hover:bg-[#a9472a]">Review owners <Clock3 size={15} /></Link>
-            <Link to="/admin/properties" className="inline-flex min-h-10 items-center rounded-full border border-[#dfd2c4] bg-white/80 px-4 text-sm font-semibold text-[#39332e] transition hover:bg-white">Properties</Link>
             <Link to="/admin/featured-listings" className="inline-flex min-h-10 items-center rounded-full border border-[#dfd2c4] bg-white/80 px-4 text-sm font-semibold text-[#39332e] transition hover:bg-white">Promotions</Link>
           </div>
         </div>
@@ -210,25 +185,6 @@ export function AdminDashboard() {
       </ScrollReveal>
       <div className="mt-5 grid gap-5 xl:grid-cols-2">
       <RequestQueuePanel
-        title="Pending property requests"
-        description="Property listings waiting for administrator review"
-        to="/admin/properties"
-        count={propertyRequestsError ? null : pendingProperties.length}
-        loading={propertyRequestsLoading}
-        loadingLabel="Loading property requests"
-        emptyLabel="There are no property submissions waiting for review."
-      >
-        {pendingProperties.slice(0, 5).map((property, index) => (
-          <li key={property.id} className={`reveal-text reveal-text-delay-${index % 3 + 1} flex flex-wrap items-center justify-between gap-3 py-4`}>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-800">{property.propertyName}</p>
-              <p className="mt-1 truncate text-xs text-slate-500">{property.location.city} · {property.location.address}</p>
-            </div>
-            <StatusPill tone="amber">Pending</StatusPill>
-          </li>
-        ))}
-      </RequestQueuePanel>
-      <RequestQueuePanel
         title="Pending approval requests"
         description="Owner registrations waiting for administrator review"
         to="/admin/requests"
@@ -242,44 +198,6 @@ export function AdminDashboard() {
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-slate-800">{owner.fullName}</p>
               <p className="mt-1 truncate text-xs text-slate-500">{owner.email} · {getDate(owner.createdAt)}</p>
-            </div>
-            <StatusPill tone="amber">Pending</StatusPill>
-          </li>
-        ))}
-      </RequestQueuePanel>
-      <RequestQueuePanel
-        title="Pending credit redemption requests"
-        description="Student credit payouts waiting for administrator review"
-        to="/admin/credit-redemptions"
-        count={creditRedemptionSummary?.count ?? null}
-        loading={creditRedemptionsLoading}
-        loadingLabel="Loading credit redemption requests"
-        emptyLabel="There are no credit redemptions waiting for review."
-      >
-        {(creditRedemptionSummary?.items ?? []).map((request, index) => (
-          <li key={request.id} className={`reveal-text reveal-text-delay-${index % 3 + 1} flex flex-wrap items-center justify-between gap-3 py-4`}>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-800">{request.studentName}</p>
-              <p className="mt-1 text-xs text-slate-500">LKR {request.amount.toLocaleString('en-LK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-            </div>
-            <StatusPill tone="amber">Pending</StatusPill>
-          </li>
-        ))}
-      </RequestQueuePanel>
-      <RequestQueuePanel
-        title="Pending booking payment requests"
-        description="Booking payment proofs waiting for administrator review"
-        to="/admin/booking-payments"
-        count={bookingPaymentSummary?.count ?? null}
-        loading={bookingPaymentsLoading}
-        loadingLabel="Loading booking payment requests"
-        emptyLabel="There are no booking payments waiting for review."
-      >
-        {(bookingPaymentSummary?.items ?? []).map((request, index) => (
-          <li key={request.bookingId} className={`reveal-text reveal-text-delay-${index % 3 + 1} flex flex-wrap items-center justify-between gap-3 py-4`}>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-800">{request.studentName}</p>
-              <p className="mt-1 truncate text-xs text-slate-500">{request.propertyName} · {request.roomName}</p>
             </div>
             <StatusPill tone="amber">Pending</StatusPill>
           </li>

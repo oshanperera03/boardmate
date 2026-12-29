@@ -230,6 +230,67 @@ export async function submitBookingRequest(input: {
   return { success: true, bookingId: data }
 }
 
+export interface BookingEpayCheckout {
+  checkoutUrl: string
+}
+
+export type BookingEpayPaymentStatus = 'pending' | 'paid' | 'failed' | 'cancelled' | 'disputed' | 'not_found'
+export type BookingEpayPaymentLookup =
+  | { orderId: string; bookingId?: never }
+  | { bookingId: string; orderId?: never }
+
+function isFunctionsHttpError(error: unknown): error is Error & { context: unknown } {
+  return error instanceof Error && error.name === 'FunctionsHttpError' && 'context' in error
+}
+
+async function getBookingEpayFunctionError(error: Error & { context: unknown }): Promise<Error> {
+  const response: unknown = error.context
+  if (!(response instanceof Response)) return error
+
+  try {
+    const body: unknown = await response.clone().json()
+    if (
+      typeof body === 'object'
+      && body !== null
+      && 'error' in body
+      && typeof body.error === 'string'
+    ) {
+      return new Error(body.error)
+    }
+  } catch {
+    return new Error(`Payment status check failed (HTTP ${response.status}).`)
+  }
+
+  return new Error(`Payment status check failed (HTTP ${response.status}).`)
+}
+
+export async function createBookingEpayCheckout(bookingId: string): Promise<BookingEpayCheckout> {
+  const { data, error } = await (await getSupabaseClient())
+    .functions.invoke<BookingEpayCheckout>('epay-booking-checkout', {
+      body: { bookingId },
+    })
+  if (error) throw error
+  if (!data?.checkoutUrl) {
+    throw new Error('ePay did not return a booking checkout URL.')
+  }
+  return data
+}
+
+export async function reconcileBookingEpayPayment(
+  lookup: BookingEpayPaymentLookup,
+): Promise<BookingEpayPaymentStatus> {
+  const { data, error } = await (await getSupabaseClient())
+    .functions.invoke<{ status: BookingEpayPaymentStatus }>('epay-booking-payment-status', {
+      body: lookup,
+    })
+  if (isFunctionsHttpError(error)) throw await getBookingEpayFunctionError(error)
+  if (error) throw error
+  if (!data?.status) {
+    throw new Error('ePay did not return the booking payment status.')
+  }
+  return data.status
+}
+
 export async function acceptBooking(bookingId: string): Promise<void> {
   await callBookingRpc('owner_accept_booking', { target_booking_id: bookingId })
 }

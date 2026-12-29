@@ -118,7 +118,7 @@ export function FeaturedListingApprovalsPage() {
       <PageTitle
         eyebrow="Administrator workspace"
         title="Property promotion approvals"
-        description="Review bank-transfer screenshots or gateway-confirmed payments and scheduled start dates. Approved property cards appear before standard search results for 7 days."
+        description="Review bank-transfer screenshots and scheduled start dates. Verified ePay promotions activate automatically; approved cards appear before standard search results for 7 days."
         action={<StatusPill tone="blue">LKR 200 · 7 days</StatusPill>}
       />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}

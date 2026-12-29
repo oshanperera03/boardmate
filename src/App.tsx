@@ -5,6 +5,11 @@ import { AppLayout } from './components/layouts/AppLayout'
 import { PublicPageSkeleton } from './components/common/UI'
 
 const LandingPage = lazy(() => import('./pages/public/PublicPages').then((module) => ({ default: module.LandingPage })))
+const PublicSiteLayout = lazy(() => import('./pages/public/LegalPages').then((module) => ({ default: module.PublicSiteLayout })))
+const AboutPage = lazy(() => import('./pages/public/LegalPages').then((module) => ({ default: module.AboutPage })))
+const ContactPage = lazy(() => import('./pages/public/LegalPages').then((module) => ({ default: module.ContactPage })))
+const PrivacyPolicyPage = lazy(() => import('./pages/public/LegalPages').then((module) => ({ default: module.PrivacyPolicyPage })))
+const TermsOfServicePage = lazy(() => import('./pages/public/LegalPages').then((module) => ({ default: module.TermsOfServicePage })))
 const RegistrationPage = lazy(() => import('./pages/public/PublicPages').then((module) => ({ default: module.RegistrationPage })))
 const LoginPage = lazy(() => import('./pages/public/PublicPages').then((module) => ({ default: module.LoginPage })))
 const ForgotPasswordPage = lazy(() => import('./pages/public/PublicPages').then((module) => ({ default: module.ForgotPasswordPage })))
@@ -13,13 +18,10 @@ const AdminDashboard = lazy(() => import('./pages/admin/AdminPages').then((modul
 const OwnerRequestsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnerRequestsPage })))
 const PropertyRequestsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.PropertyRequestsPage })))
 const FeaturedListingApprovalsPage = lazy(() => import('./pages/admin/FeaturedListingApprovalsPage').then((module) => ({ default: module.FeaturedListingApprovalsPage })))
-const BookingCommissionApprovalsPage = lazy(() => import('./pages/admin/BookingCommissionApprovalsPage').then((module) => ({ default: module.BookingCommissionApprovalsPage })))
-const CreditRedemptionsPage = lazy(() => import('./pages/admin/CreditRedemptionsPage').then((module) => ({ default: module.CreditRedemptionsPage })))
 const OwnerDetailsPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.OwnerDetailsPage })))
 const RegisteredUsersPage = lazy(() => import('./pages/admin/AdminPages').then((module) => ({ default: module.RegisteredUsersPage })))
 
 const StudentDashboard = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.StudentDashboard })))
-const StudentCreditsPage = lazy(() => import('./pages/student/StudentCreditsPage').then((module) => ({ default: module.StudentCreditsPage })))
 const StudentSettingsPage = lazy(() => import('./pages/student/StudentPages').then((module) => ({ default: module.StudentSettingsPage })))
 const StudentSearchPage = lazy(() => import('./pages/student/DiscoveryPages').then((module) => ({ default: module.StudentSearchPage })))
 const StudentPropertyDetailsPage = lazy(() => import('./pages/student/DiscoveryPages').then((module) => ({ default: module.StudentPropertyDetailsPage })))
@@ -60,6 +62,12 @@ export default function App() {
         <Route path="/admin/login" element={<LoginPage admin />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       </Route>
+      <Route path="/boardings" element={<PublicSiteLayout><StudentSearchPage /></PublicSiteLayout>} />
+      <Route path="/boardings/:propertyId" element={<PublicSiteLayout><StudentPropertyDetailsPage /></PublicSiteLayout>} />
+      <Route path="/about" element={<AboutPage />} />
+      <Route path="/contact" element={<ContactPage />} />
+      <Route path="/privacy" element={<PrivacyPolicyPage />} />
+      <Route path="/terms" element={<TermsOfServicePage />} />
       <Route path="/account-suspended" element={<AccountSuspendedPage />} />
       <Route path="/owner/pending" element={<Navigate to="/owner" replace />} />
       <Route path="/owner/status" element={<Navigate to="/owner/settings" replace />} />
@@ -71,7 +79,6 @@ export default function App() {
           <Route path="/student/properties/:propertyId" element={<StudentPropertyDetailsPage />} />
           <Route path="/student/properties/:propertyId/book/:roomId" element={<BookingRequestPage />} />
           <Route path="/student/bookings" element={<StudentBookingsPage />} />
-          <Route path="/student/credits" element={<StudentCreditsPage />} />
           <Route path="/student/profile" element={<Navigate to="/student/settings" replace />} />
           <Route path="/student/settings" element={<StudentSettingsPage />} />
         </Route>
@@ -108,8 +115,6 @@ export default function App() {
           <Route path="/admin/requests" element={<OwnerRequestsPage />} />
           <Route path="/admin/properties" element={<PropertyRequestsPage />} />
           <Route path="/admin/featured-listings" element={<FeaturedListingApprovalsPage />} />
-          <Route path="/admin/booking-payments" element={<BookingCommissionApprovalsPage />} />
-          <Route path="/admin/credit-redemptions" element={<CreditRedemptionsPage />} />
           <Route path="/admin/owners/:uid" element={<OwnerDetailsPage />} />
           <Route path="/admin/users" element={<RegisteredUsersPage />} />
           <Route path="/admin/approved" element={<Navigate to="/admin/requests?status=approved" replace />} />

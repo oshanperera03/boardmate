@@ -456,6 +456,12 @@
   "functions": {
     "epay-webhook": {
       "verify_jwt": false
+    },
+    "epay-booking-checkout": {
+      "verify_jwt": true
+    },
+    "epay-booking-payment-status": {
+      "verify_jwt": true
     }
   },
 

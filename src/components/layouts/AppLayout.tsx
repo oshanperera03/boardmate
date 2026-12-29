@@ -10,7 +10,6 @@ import {
   Settings,
   Sparkles,
   Users,
-  Wallet,
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -80,10 +79,7 @@ export function AppLayout() {
     ? [
         { to: '/admin', label: 'Overview', icon: LayoutDashboard, end: true },
         { to: '/admin/requests', label: 'Owner management', icon: ClipboardList },
-        { to: '/admin/properties', label: 'Property approvals', icon: Building2 },
-        { to: '/admin/featured-listings', label: 'Property promotion approvals', icon: Sparkles },
-        { to: '/admin/booking-payments', label: 'Booking payment approvals', icon: ClipboardList },
-        { to: '/admin/credit-redemptions', label: 'Credit redemptions', icon: Wallet },
+        { to: '/admin/featured-listings', label: 'BoardMate Pro approvals', icon: Sparkles },
         { to: '/admin/users', label: 'Registered users', icon: Users },
       ]
     : role === 'owner'
@@ -92,7 +88,7 @@ export function AppLayout() {
           { to: '/owner', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/owner/properties', label: 'Properties', icon: Building2 },
           { to: '/owner/rooms', label: 'Room management', icon: Building2 },
-          { to: '/owner/featured', label: 'Promote a property', icon: Sparkles },
+          { to: '/owner/featured', label: 'BoardMate Pro', icon: Sparkles },
           { to: '/owner/bookings', label: 'Booking management', icon: ClipboardList },
           { to: '/owner/profile', label: 'Profile', icon: CircleUserRound },
           { to: '/owner/settings', label: 'Settings', icon: Settings },
@@ -102,7 +98,6 @@ export function AppLayout() {
           { to: '/student', label: 'Dashboard', icon: LayoutDashboard, end: true },
           { to: '/student/search', label: 'Find accommodation', icon: Building2 },
           { to: '/student/bookings', label: 'My bookings', icon: ClipboardList },
-          { to: '/student/credits', label: 'Booking credits', icon: Wallet },
           { to: '/student/settings', label: 'Settings', icon: Settings },
         ]
 
@@ -206,7 +201,6 @@ export function AppLayout() {
                           if (notification.id && !notification.isRead) void markNotificationRead(notification.id)
                           setNotificationsOpen(false)
                           if (notification.type === 'featured_property_payment' || notification.type === 'featured_listing_payment') navigate('/admin/featured-listings')
-                          else if (notification.type === 'booking_credit_redemption') navigate(role === 'admin' ? '/admin/credit-redemptions' : '/student/credits')
                           else if (notification.bookingId || notification.relatedBookingId) navigate(role === 'owner' ? '/owner/bookings' : '/student/bookings')
                           else navigate(role === 'owner' ? '/owner' : role === 'admin' ? '/admin' : '/student')
                         }}

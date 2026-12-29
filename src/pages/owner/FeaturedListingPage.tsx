@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Building2, CheckCircle2, Clock3, Sparkles } from 'lucide-react'
+import { BarChart3, Building2, Check, CheckCircle2, Clock3, Eye, MessageCircle, Sparkles } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Alert, ContentFadeIn, LoadingRegion, PageTitle, primaryButtonClass, secondaryButtonClass, SkeletonBlock, SkeletonHeading, SkeletonParagraph, StatusPill } from '../../components/common/UI'
 import { useAuth } from '../../contexts/AuthContext'
@@ -15,6 +15,7 @@ import {
 } from '../../services/featuredListings/featuredListingService'
 import { getOwnerProperties } from '../../services/properties/propertyService'
 import { getOwnerRooms } from '../../services/rooms/roomService'
+import { getOwnerProAnalytics, type OwnerProAnalyticsItem } from '../../services/pro/proService'
 import type {
   FeaturedPropertyDocument,
   FeaturedPropertyPaymentDocument,
@@ -56,6 +57,7 @@ export function FeaturedListingPage() {
   const [payments, setPayments] = useState<FeaturedPropertyPaymentDocument[]>([])
   const [activePropertyIds, setActivePropertyIds] = useState<string[]>([])
   const [scheduledPropertyIds, setScheduledPropertyIds] = useState<string[]>([])
+  const [analytics, setAnalytics] = useState<OwnerProAnalyticsItem[]>([])
   const [selectedPropertyId, setSelectedPropertyId] = useState('')
   const [selectedProofFile, setSelectedProofFile] = useState<File | null>(null)
   const [selectedStartDate, setSelectedStartDate] = useState('')
@@ -75,12 +77,14 @@ export function FeaturedListingPage() {
       getOwnerProperties(profile.uid),
       getOwnerFeaturedProperties(profile.uid),
       getOwnerFeaturedPropertyPayments(profile.uid),
+      getOwnerProAnalytics(),
     ])
-      .then(([roomItems, propertyItems, promotionItems, paymentItems]) => {
+      .then(([roomItems, propertyItems, promotionItems, paymentItems, analyticsItems]) => {
         setRooms(roomItems)
         setProperties(propertyItems)
         setPromotions(promotionItems)
         setPayments(paymentItems)
+        setAnalytics(analyticsItems)
         const now = Date.now()
         setActivePropertyIds(promotionItems
           .filter((promotion) => promotion.status === 'approved'
@@ -133,7 +137,7 @@ export function FeaturedListingPage() {
               setPromotions(await getOwnerFeaturedProperties(profile.uid))
               if (!active) return
               setError('')
-              setMessage('ePay confirmed your payment. Your property promotion is now awaiting administrator approval.')
+              setMessage('ePay confirmed your payment. Your promotion is active or scheduled for its selected start date.')
               return
             }
             if (payment.status === 'failed' || payment.status === 'cancelled') {
@@ -247,7 +251,7 @@ export function FeaturedListingPage() {
           setPromotions(promotionItems)
           setSelectedPropertyId('')
           setError('')
-          setMessage('ePay confirmed your payment. Your property promotion is now awaiting administrator approval.')
+          setMessage('ePay confirmed your payment. Your promotion is active or scheduled for its selected start date.')
           return
         }
         if (status === 'failed' || status === 'cancelled') {
@@ -278,25 +282,85 @@ export function FeaturedListingPage() {
     <>
       <PageTitle
         eyebrow="Owner workspace"
-        title="Promote a property"
-        description="Promote your property card so students see it before standard listings in search."
+        title="BoardMate Pro"
+        description="Upgrade any property to Pro for top search placement, direct WhatsApp/call buttons, and live analytics."
         action={<StatusPill tone="blue">LKR 200 · 7 days</StatusPill>}
       />
       {error && <div className="mb-5"><Alert>{error}</Alert></div>}
       {message && <div className="mb-5"><Alert type="success">{message}</Alert></div>}
 
+      <section className="mb-6 grid gap-4 md:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-6">
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-500">Free Plan</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">LKR 0</p>
+          <ul className="mt-4 space-y-2.5 text-sm text-slate-600">
+            <li className="flex items-center gap-2"><Check size={16} className="shrink-0 text-emerald-600" /> Standard listing in student search</li>
+            <li className="flex items-center gap-2"><Check size={16} className="shrink-0 text-emerald-600" /> Unlimited booking requests</li>
+            <li className="flex items-center gap-2"><Check size={16} className="shrink-0 text-emerald-600" /> Contact shared after booking request</li>
+            <li className="flex items-center gap-2"><Check size={16} className="shrink-0 text-emerald-600" /> Visit scheduling &amp; booking management</li>
+          </ul>
+        </div>
+        <div className="rounded-2xl border-2 border-[#d36a45] bg-[#fff8f1] p-6 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-[#a95636]"><Sparkles size={14} /> BoardMate Pro</p>
+            <StatusPill tone="amber">Most popular</StatusPill>
+          </div>
+          <p className="mt-1 text-2xl font-bold text-slate-900">LKR 200 <span className="text-sm font-normal text-slate-600">per property · 7 days</span></p>
+          <ul className="mt-4 space-y-2.5 text-sm text-slate-700">
+            <li className="flex items-center gap-2"><Check size={16} className="shrink-0 text-[#a95636]" /> <strong>Top placement</strong> ahead of standard listings</li>
+            <li className="flex items-center gap-2"><Check size={16} className="shrink-0 text-[#a95636]" /> <strong>Pro badge</strong> &amp; highlighted property card</li>
+            <li className="flex items-center gap-2"><Check size={16} className="shrink-0 text-[#a95636]" /> <strong>Direct WhatsApp &amp; Call buttons</strong> on listing</li>
+            <li className="flex items-center gap-2"><Check size={16} className="shrink-0 text-[#a95636]" /> <strong>Live Pro Analytics</strong> (views, contact clicks &amp; inquiries)</li>
+          </ul>
+        </div>
+      </section>
+
       <section className="mb-6 rounded-2xl border border-[#eee4d8] bg-white p-6 sm:p-8">
-        <div className="flex items-center gap-2 text-[#a95636]"><Sparkles size={20} /><h2 className="text-lg font-bold">How property promotion works</h2></div>
+        <div className="flex items-center gap-2 text-[#a95636]"><Sparkles size={20} /><h2 className="text-lg font-bold">How BoardMate Pro activation works</h2></div>
         <ol className="mt-4 grid gap-2 text-sm leading-6 text-slate-600 sm:grid-cols-2">
-          <li>1. Choose an eligible property and select Promote property.</li>
-          <li>2. Choose bank transfer or pay securely with ePay.</li>
-          <li>3. Choose a start date. For bank transfer, upload your transfer screenshot.</li>
-          <li>4. After payment verification and administrator approval, the property is promoted for 7 days.</li>
+          <li>1. Choose an eligible property and select Upgrade to Pro.</li>
+          <li>2. Transfer LKR 200 to our bank account below.</li>
+          <li>3. Choose a start date and upload your bank transfer screenshot.</li>
+          <li>4. Your Pro features activate after administrator approval.</li>
         </ol>
       </section>
 
+      {analytics.length > 0 && (
+        <section className="mb-6 rounded-2xl border border-[#e6c6b3] bg-white p-6">
+          <div className="flex items-center gap-2 text-[#a95636]"><BarChart3 size={20} /><h2 className="text-lg font-bold text-slate-900">Pro Property Analytics</h2></div>
+          <p className="mt-1 text-sm text-slate-500">Live student engagement for your Pro properties.</p>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {analytics.map((stat) => {
+              const propertyName = properties.find((p) => p.id === stat.propertyId)?.propertyName || 'Property'
+              return (
+                <div key={stat.propertyId} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+                  <p className="font-bold text-slate-900">{propertyName}</p>
+                  <div className="mt-3 grid grid-cols-3 gap-3 text-center">
+                    <div className="rounded-lg bg-white p-2.5">
+                      <Eye size={15} className="mx-auto text-[#a95636]" />
+                      <p className="mt-1 text-lg font-bold text-slate-900">{stat.views30d}</p>
+                      <p className="text-[11px] text-slate-500">Views (30d)</p>
+                    </div>
+                    <div className="rounded-lg bg-white p-2.5">
+                      <MessageCircle size={15} className="mx-auto text-emerald-600" />
+                      <p className="mt-1 text-lg font-bold text-slate-900">{stat.contactClicks30d}</p>
+                      <p className="text-[11px] text-slate-500">Contact clicks</p>
+                    </div>
+                    <div className="rounded-lg bg-white p-2.5">
+                      <CheckCircle2 size={15} className="mx-auto text-slate-700" />
+                      <p className="mt-1 text-lg font-bold text-slate-900">{stat.bookings30d}</p>
+                      <p className="text-[11px] text-slate-500">Inquiries (30d)</p>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
       <div className="mb-4 flex items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-slate-900">Choose a property to promote</h2>
+        <h2 className="text-lg font-bold text-slate-900">Choose a property to upgrade to Pro</h2>
         <span className="text-sm text-slate-500">LKR 200 per property · 7 days</span>
       </div>
       {loading ? (
@@ -340,7 +404,7 @@ export function FeaturedListingPage() {
                     {pending && (
                       <p className="mt-1 text-xs text-amber-700">
                         {promotion?.paymentMethod !== 'bank_transfer'
-                          ? 'Online payment verified; waiting for administrator approval.'
+                          ? 'Online payment verified.'
                           : 'Payment proof submitted; waiting for administrator approval.'}
                       </p>
                     )}
@@ -382,32 +446,14 @@ export function FeaturedListingPage() {
                       }}
                       className={primaryButtonClass}
                     >
-                      {selectedPropertyId === propertyId ? 'Close' : 'Promote property'}
+                      {selectedPropertyId === propertyId ? 'Close' : 'Upgrade to Pro'}
                     </button>
                   )}
                 </div>
                 {selectedPropertyId === propertyId && (
                   <div className="mt-5 grid gap-5 rounded-xl bg-slate-50 p-5 md:grid-cols-2">
                     <div className="md:col-span-2">
-                      <div className="flex flex-wrap gap-2" role="group" aria-label="Choose a payment method">
-                        <button
-                          type="button"
-                          aria-pressed={paymentMethod === 'bank_transfer'}
-                          disabled={checkoutPending}
-                          onClick={() => setPaymentMethod('bank_transfer')}
-                          className={`${paymentMethod === 'bank_transfer' ? primaryButtonClass : secondaryButtonClass} disabled:cursor-not-allowed disabled:opacity-50`}
-                        >
-                          Bank transfer
-                        </button>
-                        <button
-                          type="button"
-                          aria-pressed={paymentMethod === 'epay'}
-                          onClick={() => setPaymentMethod('epay')}
-                          className={paymentMethod === 'epay' ? primaryButtonClass : secondaryButtonClass}
-                        >
-                          Pay with ePay
-                        </button>
-                      </div>
+                      <p className="text-sm font-semibold text-slate-700">Bank transfer</p>
                     </div>
                     {paymentMethod === 'bank_transfer' ? (
                     <>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { ArrowRight, Building2, Filter, MapPin, RotateCcw, Search, SlidersHorizontal, Star, X } from 'lucide-react'
+import { ArrowRight, Building2, Filter, MapPin, MessageCircle, Phone, RotateCcw, Search, SlidersHorizontal, Sparkles, Star, X } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { PropertyPlaceholder } from '../../components/properties/PropertyPlaceholder'
 import { Alert, ContentFadeIn, LoadingRegion, PageTitle, primaryButtonClass, PropertyDetailsSkeleton, secondaryButtonClass, SkeletonBlock, SkeletonBoardingCard, SkeletonHeading, SkeletonImage, SkeletonParagraph, StatusPill } from '../../components/common/UI'
@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { getStudentBookings } from '../../services/bookings/bookingService'
 import { getAvailableRooms, getAvailableRoomsForProperty, getDiscoverableProperties, getDiscoverableProperty } from '../../services/discovery/discoveryService'
 import { getFeaturedPropertyIds } from '../../services/featuredListings/featuredListingService'
+import { getProOwnerContact, recordPropertyAnalyticsEvent, type ProOwnerContact } from '../../services/pro/proService'
 import { getPropertyRatingSummaries, getPropertyReviews, savePropertyReview } from '../../services/reviews/reviewService'
 import { getOwnerProperties } from '../../services/properties/propertyService'
 import { getOwnerRooms } from '../../services/rooms/roomService'
@@ -162,7 +163,6 @@ export function StudentSearchPage() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false)
 
   useEffect(() => {
-    if (!profile?.uid) return
     async function loadSearchData() {
       try {
         const [propertyItems, roomItems] = await Promise.all([
@@ -173,11 +173,11 @@ export function StudentSearchPage() {
         setRooms(roomItems)
         void getFeaturedPropertyIds()
           .then(setFeaturedPropertyIds)
-          .catch((issue: unknown) => { setFeaturedLoadFailed(true); setError(getAppErrorMessage(issue)) })
+          .catch(() => { setFeaturedLoadFailed(true) })
           .finally(() => setFeaturedLoading(false))
         void getPropertyRatingSummaries(propertyItems.flatMap((property) => property.id ? [property.id] : []))
           .then(setRatingSummaries)
-          .catch((issue: unknown) => { setRatingsLoadFailed(true); setError(getAppErrorMessage(issue)) })
+          .catch(() => { setRatingsLoadFailed(true) })
           .finally(() => setRatingsLoading(false))
       } catch (issue) {
         setResultsLoadFailed(true)
@@ -258,7 +258,6 @@ export function StudentSearchPage() {
     setSelectedFacilities([])
   }
 
-  if (!profile || profile.role !== 'student') return <Alert>Only student accounts can search for boarding accommodation.</Alert>
   const filterControls = (
     <>
       <div className="relative">
@@ -349,13 +348,16 @@ export function StudentSearchPage() {
                   : propertyDistance === null
                     ? formatNearbyCampusDistances(property.location)
                     : `${propertyDistance.toFixed(1)} km`
+                const propertyDetailPath = profile?.role === 'student'
+                  ? `/student/properties/${property.id}`
+                  : `/boardings/${property.id}`
                 return (
-                  <Link key={property.id} to={`/student/properties/${property.id}`} className="group block rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c85d3b] focus-visible:ring-offset-2">
-                    <article className="overflow-hidden rounded-[24px] border border-[#e7e5df] bg-white shadow-[0_8px_30px_rgba(27,39,35,0.04)] transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_18px_50px_rgba(27,39,35,0.12)]">
+                  <Link key={property.id} to={propertyDetailPath} className="group block rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c85d3b] focus-visible:ring-offset-2">
+                    <article className={`overflow-hidden rounded-[24px] border bg-white shadow-[0_8px_30px_rgba(27,39,35,0.04)] transition duration-300 group-hover:-translate-y-1 group-hover:shadow-[0_18px_50px_rgba(27,39,35,0.12)] ${featuredPropertyIdSet.has(property.id || '') ? 'border-[#d36a45]/60 ring-1 ring-[#d36a45]/20' : 'border-[#e7e5df]'}`}>
                     <div className="relative overflow-hidden">
                       <PropertyPlaceholder imageUrl={property.images[0]} alt={property.propertyName} />
                       <span className="absolute left-4 top-4 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold capitalize text-slate-800 shadow-sm">{property.genderPolicy} boarding</span>
-                      {featuredLoading ? <SkeletonBlock className="absolute right-4 top-4 h-6 w-20 rounded-full" /> : featuredLoadFailed ? <span className="absolute right-4 top-4 rounded-full bg-white/95 px-3 py-1.5 text-[10px] font-semibold text-slate-500">Status unavailable</span> : featuredPropertyIdSet.has(property.id || '') && <span className="absolute right-4 top-4 rounded-full bg-[#242323] px-3 py-1.5 text-xs font-semibold text-white">Featured</span>}
+                      {featuredLoading ? <SkeletonBlock className="absolute right-4 top-4 h-6 w-20 rounded-full" /> : !featuredLoadFailed && featuredPropertyIdSet.has(property.id || '') && <span className="absolute right-4 top-4 inline-flex items-center gap-1 rounded-full bg-[#242323] px-3 py-1.5 text-xs font-semibold text-amber-300 shadow-sm"><Sparkles size={12} /> Pro</span>}
                     </div>
                     <div className="p-5">
                       <div className="flex items-start justify-between gap-3">
@@ -426,12 +428,13 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
   const [reviewMessage, setReviewMessage] = useState('')
   const [savingReview, setSavingReview] = useState(false)
   const [showAllReviews, setShowAllReviews] = useState(false)
+  const [proContact, setProContact] = useState<ProOwnerContact | null>(null)
   useEffect(() => {
-    if (!profile?.uid || !propertyId) return
+    if (!propertyId || (ownerPreview && !profile?.uid)) return
     let active = true
     void (async () => {
       try {
-        const propertyItem = ownerPreview
+        const propertyItem = ownerPreview && profile?.uid
           ? (await getOwnerProperties(profile.uid)).find((item) => item.id === propertyId) ?? null
           : await getDiscoverableProperty(propertyId)
         if (!active) return
@@ -439,7 +442,14 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
         setLoading(false)
         if (!propertyItem) return
 
-        const roomRequest = ownerPreview
+        if (!ownerPreview && profile?.uid) {
+          void recordPropertyAnalyticsEvent(propertyId, 'view')
+          void getProOwnerContact(propertyId).then((contact) => {
+            if (active) setProContact(contact)
+          })
+        }
+
+        const roomRequest = ownerPreview && profile?.uid
           ? getOwnerRooms(profile.uid).then((items) => items.filter((room) =>
               room.propertyId === propertyId
               && room.isActive
@@ -456,7 +466,7 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
           .then((items) => {
             if (!active) return
             setReviews(items)
-            const ownReview = items.find((review) => review.studentId === profile.uid)
+            const ownReview = profile?.uid ? items.find((review) => review.studentId === profile.uid) : undefined
             if (ownReview) {
               setRating(ownReview.rating)
               setReviewText(ownReview.comment)
@@ -465,7 +475,7 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
           .catch((issue: unknown) => { if (active) setReviewsError(getAppErrorMessage(issue)) })
           .finally(() => { if (active) setReviewsLoading(false) })
 
-        const bookingRequest = ownerPreview ? Promise.resolve([] as BookingDocument[]) : getStudentBookings(profile.uid)
+        const bookingRequest = ownerPreview || !profile?.uid ? Promise.resolve([] as BookingDocument[]) : getStudentBookings(profile.uid)
         void bookingRequest
           .then((items) => { if (active) setBookings(items) })
           .catch((issue: unknown) => { if (active) setBookingsError(getAppErrorMessage(issue)) })
@@ -530,7 +540,7 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
         eyebrow={ownerPreview ? 'Student view preview' : 'Student workspace'}
         title={property.propertyName}
         description={ownerPreview ? 'This is how students see your approved property listing.' : 'Approved boarding property details and rooms currently accepting occupants.'}
-        action={<Link to={ownerPreview ? '/owner/profile' : '/student/search'} className={secondaryButtonClass}>{ownerPreview ? 'Back to my profile' : 'Back to search'}</Link>}
+        action={<Link to={ownerPreview ? '/owner/profile' : profile?.role === 'student' ? '/student/search' : '/boardings'} className={secondaryButtonClass}>{ownerPreview ? 'Back to my profile' : 'Back to search'}</Link>}
       />
       <div className="grid gap-5 lg:grid-cols-[0.8fr_1.2fr]">
         <section className="rounded-2xl border border-slate-200 bg-white p-6">
@@ -543,6 +553,37 @@ function StudentPropertyDetailsContent({ propertyId, ownerPreview }: { propertyI
             <div><dt className="text-slate-500">Gender policy</dt><dd className="mt-1 font-semibold capitalize">{property.genderPolicy}</dd></div>
             <div><dt className="text-slate-500">Facilities</dt><dd className="mt-1 capitalize">{property.facilities.map((facility) => facility.replaceAll('_', ' ')).join(', ') || 'Not specified'}</dd></div>
           </dl>
+          {!ownerPreview && proContact && (
+            <div className="mt-5 rounded-xl border border-[#e6c6b3] bg-[#fff8f1] p-4">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#a95636]">
+                <Sparkles size={14} /> Direct Contact · BoardMate Pro
+              </div>
+              {proContact.name && <p className="mt-1 text-sm font-semibold text-slate-900">{proContact.name}</p>}
+              <p className="mt-1 text-xs text-slate-600">This Pro owner enables direct messaging without waiting for a booking request.</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(proContact.whatsapp || proContact.phone) && (
+                  <a
+                    href={`https://wa.me/${(proContact.whatsapp || proContact.phone || '').replace(/[^\d]/g, '')}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => { if (propertyId) void recordPropertyAnalyticsEvent(propertyId, 'whatsapp_click') }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+                  >
+                    <MessageCircle size={14} /> WhatsApp
+                  </a>
+                )}
+                {proContact.phone && (
+                  <a
+                    href={`tel:${proContact.phone}`}
+                    onClick={() => { if (propertyId) void recordPropertyAnalyticsEvent(propertyId, 'call_click') }}
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#242323] px-3.5 text-xs font-semibold text-white transition hover:bg-[#3a3836]"
+                  >
+                    <Phone size={14} /> Call owner
+                  </a>
+                )}
+              </div>
+            </div>
+          )}
           <div className="mt-6 border-t border-slate-100 pt-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               <h3 className="font-bold text-slate-900">{ownerPreview ? 'Reviews' : 'Rate this property'}</h3>

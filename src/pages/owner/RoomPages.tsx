@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Building2, Eye, Filter, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ChoiceGroup } from '../../components/forms/ChoiceGroup'
@@ -65,8 +65,7 @@ const availabilityOptions: Array<{ value: RoomAvailabilityStatus; label: string 
 
 type RoomFormValues = Omit<RoomInput,
   'monthlyPrice' | 'advancePayment' | 'maximumOccupants' | 'currentOccupants' |
-  'imageUrl' | 'advanceMonthsRequired' | 'grossAdvanceRent' |
-  'commissionAgreementVersion' | 'commissionAgreementAcceptedAt'
+  'imageUrl' | 'advanceMonthsRequired' | 'grossAdvanceRent'
 > & {
   monthlyPrice: string
   advancePayment: string
@@ -74,7 +73,6 @@ type RoomFormValues = Omit<RoomInput,
   currentOccupants: string
   imageUrl: string | null
   advanceMonthsRequired: number
-  commissionAgreement: boolean
 }
 
 const initialForm: RoomFormValues = {
@@ -85,7 +83,6 @@ const initialForm: RoomFormValues = {
   advancePayment: '',
   advanceMonthsRequired: 1,
   additionalPaymentConditions: '',
-  commissionAgreement: false,
   utilitiesIncluded: false,
   maximumOccupants: '',
   currentOccupants: '',
@@ -141,7 +138,6 @@ function parseRoomForm(value: unknown): RoomFormValues | null {
     || !isNonNegativeNumericDraftValue(value.advancePayment)
     || !Number.isInteger(value.advanceMonthsRequired)
     || typeof value.additionalPaymentConditions !== 'string'
-    || typeof value.commissionAgreement !== 'boolean'
     || typeof value.utilitiesIncluded !== 'boolean'
     || !isNonNegativeNumericDraftValue(value.maximumOccupants)
     || !isNonNegativeNumericDraftValue(value.currentOccupants)
@@ -160,7 +156,6 @@ function parseRoomForm(value: unknown): RoomFormValues | null {
     advancePayment: priceDraftValue(value.advancePayment),
     advanceMonthsRequired: value.advanceMonthsRequired as number,
     additionalPaymentConditions: value.additionalPaymentConditions,
-    commissionAgreement: value.commissionAgreement,
     utilitiesIncluded: value.utilitiesIncluded,
     maximumOccupants: occupancyDraftValue(value.maximumOccupants, 1),
     currentOccupants: occupancyDraftValue(value.currentOccupants, 0),
@@ -330,7 +325,7 @@ export function OwnerRoomsPage() {
         </div>
       </section>
       {loading ? (
-        <LoadingRegion label="Loading your rooms" className="mt-6 grid gap-4 lg:grid-cols-2">
+        <LoadingRegion label="Loading your rooms" className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {[1, 2, 3, 4].map((item) => (
             <article key={item} aria-hidden="true" className="rounded-2xl border border-slate-200 bg-white p-5">
               <SkeletonImage className="mb-4 h-40 w-full rounded-xl" />
@@ -349,7 +344,7 @@ export function OwnerRoomsPage() {
           {!rooms.length && <Link to="/owner/rooms/new" className={`${primaryButtonClass} mt-5`}><Plus size={16} /> Add room</Link>}
         </div>
       ) : (
-        <div className="content-fade-in mt-6 grid gap-4 lg:grid-cols-2">
+        <div className="content-fade-in mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filteredRooms.map((room) => (
             <article key={room.id} className="rounded-2xl border border-slate-200 bg-white p-5">
               {room.imageUrl && <PropertyPlaceholder imageUrl={room.imageUrl} alt={`${room.roomName} room`} className="mb-4 h-40 w-full" />}
@@ -394,8 +389,6 @@ export function RoomFormPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState('')
-  const [commissionAgreementError, setCommissionAgreementError] = useState('')
-  const commissionAgreementRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (!profile?.uid) return
@@ -423,7 +416,6 @@ export function RoomFormPage() {
             advancePayment: String(room.advancePayment),
             advanceMonthsRequired: room.advanceMonthsRequired,
             additionalPaymentConditions: room.additionalPaymentConditions,
-            commissionAgreement: Boolean(room.commissionAgreementAcceptedAt),
             utilitiesIncluded: room.utilitiesIncluded,
             maximumOccupants: String(room.maximumOccupants),
             currentOccupants: String(room.currentOccupants),
@@ -460,13 +452,6 @@ export function RoomFormPage() {
     event.preventDefault()
     setSubmitting(true)
     setError('')
-    if (!form.commissionAgreement) {
-      setSubmitting(false)
-      setCommissionAgreementError('Please agree to the commission terms before submitting.')
-      commissionAgreementRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      commissionAgreementRef.current?.focus({ preventScroll: true })
-      return
-    }
     const monthlyRent = Number(form.monthlyPrice)
     if (!Number.isFinite(monthlyRent) || monthlyRent < 0) {
       setSubmitting(false)
@@ -533,9 +518,9 @@ export function RoomFormPage() {
   const calculatedStatus = capacityEntered ? calculateAvailabilityStatus(maximumOccupants, currentOccupants, temporarilyUnavailable) : null
   const preview = form.monthlyPrice !== '' && form.advanceMonthsRequired >= 1
     ? calculateFinancialBreakdown({
-        monthlyRent: Number(form.monthlyPrice),
-        advanceMonths: form.advanceMonthsRequired,
-      })
+      monthlyRent: Number(form.monthlyPrice),
+      advanceMonths: form.advanceMonthsRequired,
+    })
     : null
   return (
     <>
@@ -567,31 +552,10 @@ export function RoomFormPage() {
             <textarea value={form.additionalPaymentConditions} onChange={(event) => updateField('additionalPaymentConditions', event.target.value)} maxLength={1000} className="min-h-[90px] rounded-lg border border-[#e8e1d8] px-3.5 py-3 text-sm font-normal outline-none focus:border-[#d36a45]" placeholder="Example: utilities due separately at the end of each month." />
           </label>
           {preview && (
-            <div className="mt-5 grid gap-3 rounded-xl bg-[#fff8f1] p-4 text-sm sm:grid-cols-2">
-              <p className="text-slate-600">Gross advance rent <strong className="ml-1 text-slate-900">LKR {preview.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
-              <p className="text-slate-600">BoardMate commission (10%) <strong className="ml-1 text-slate-900">LKR {preview.commissionAmount.toLocaleString('en-LK')}</strong></p>
-              <p className="text-slate-600">Net owner amount <strong className="ml-1 text-slate-900">LKR {preview.netOwnerAmount.toLocaleString('en-LK')}</strong></p>
-              <p className="text-slate-600">Student total <strong className="ml-1 text-slate-900">LKR {preview.studentTotalPayment.toLocaleString('en-LK')}</strong></p>
+            <div className="mt-5 rounded-xl bg-[#fff8f1] p-4 text-sm">
+              <p className="text-slate-600">Total advance rent <strong className="ml-1 text-slate-900">LKR {preview.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
             </div>
           )}
-          <div className="mt-5">
-            <label className={`flex items-start gap-3 rounded-xl border p-4 text-sm text-amber-950 ${commissionAgreementError ? 'border-rose-300 bg-rose-50' : 'border-amber-200 bg-amber-50'}`}>
-              <input
-                ref={commissionAgreementRef}
-                type="checkbox"
-                checked={form.commissionAgreement}
-                aria-invalid={Boolean(commissionAgreementError)}
-                aria-describedby={commissionAgreementError ? 'commission-agreement-error' : undefined}
-                onChange={(event) => {
-                  updateField('commissionAgreement', event.target.checked)
-                  if (event.target.checked) setCommissionAgreementError('')
-                }}
-                className="mt-0.5 size-4 accent-[#c85d3b]"
-              />
-              <span>I agree to BoardMate's 10% commission, calculated once from one month's rent and deducted from my advance rent settlement. Version 1.0.</span>
-            </label>
-            {commissionAgreementError && <p id="commission-agreement-error" role="alert" className="mt-2 text-sm font-medium text-rose-700">{commissionAgreementError}</p>}
-          </div>
           <label className="mt-5 flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={form.utilitiesIncluded} onChange={(event) => updateField('utilitiesIncluded', event.target.checked)} className="size-4 accent-[#c85d3b]" /> Utility bills are included in the monthly rent</label>
         </section>
         <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">

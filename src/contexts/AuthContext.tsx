@@ -76,6 +76,43 @@ async function loadAuthenticatedProfile(user: SupabaseUser): Promise<UserProfile
     await client.auth.signOut()
     throw new Error('This account has been suspended. Contact support for assistance.')
   }
+  if (profile.role === 'owner' && profile.email) {
+    const pendingKey = `boardmate:pending-owner-properties:${profile.email.trim().toLowerCase()}`
+    try {
+      const raw = localStorage.getItem(pendingKey)
+      if (raw) {
+        const pendingProperties = JSON.parse(raw) as Array<{
+          propertyName: string
+          city: string
+          address: string
+          genderPolicy: 'boys' | 'girls' | 'mixed'
+          nearbyCampus: string
+          description: string
+        }>
+        for (const property of pendingProperties) {
+          if (!property?.propertyName?.trim() || !property?.city?.trim() || !property?.address?.trim()) continue
+          await client.from('properties').insert({
+            owner_id: user.id,
+            property_name: property.propertyName.trim(),
+            description: (property.description || '').trim(),
+            property_type: 'boarding',
+            gender_policy: property.genderPolicy || 'mixed',
+            facilities: [],
+            images: [],
+            location: {
+              address: property.address.trim(),
+              city: property.city.trim(),
+              nearbyCampuses: property.nearbyCampus ? [{ name: property.nearbyCampus, distance: '' }] : [],
+            },
+            approval_status: 'approved',
+          })
+        }
+        localStorage.removeItem(pendingKey)
+      }
+    } catch {
+      // Non-blocking auto-create
+    }
+  }
   return profile
 }
 

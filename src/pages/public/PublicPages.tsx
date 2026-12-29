@@ -5,6 +5,8 @@ import { ScrollReveal } from '../../components/animations/ScrollReveal'
 import { useAuth } from '../../contexts/AuthContext'
 import { login, loginAsAdmin, logout, register, requestPasswordReset } from '../../services/auth/authService'
 import { getPublicPlatformStats } from '../../services/discovery/discoveryService'
+import { getSupabaseClient } from '../../services/supabase/config'
+import { campusOptions } from '../../constants/campuses'
 import { getAppErrorMessage, emailPattern, sriLankanPhonePattern, strongPasswordPattern } from '../../utils/validation'
 import { Alert, Brand, Field, primaryButtonClass, secondaryButtonClass, SkeletonBlock, WorkspaceShellSkeleton } from '../../components/common/UI'
 import { AuthCard } from '../../components/auth/AuthCard'
@@ -69,7 +71,7 @@ export function LandingPage() {
         <div className="mx-auto flex h-[76px] max-w-[1600px] items-center justify-between px-5 sm:px-8 lg:px-12">
           <Brand />
           <nav className="hidden items-center gap-8 md:flex" aria-label="Main navigation">
-            <a href="#explore" className="text-sm font-medium text-[#5b5650] transition hover:text-[#bd5b39]">Explore</a>
+            <Link to="/boardings" className="text-sm font-medium text-[#5b5650] transition hover:text-[#bd5b39]">Browse boardings</Link>
             <a href="#how-it-works" className="text-sm font-medium text-[#5b5650] transition hover:text-[#bd5b39]">How it works</a>
             <Link to="/owner/register" className="text-sm font-medium text-[#5b5650] transition hover:text-[#bd5b39]">List your boarding</Link>
             <Link to="/login" className="text-sm font-semibold text-[#393431] transition hover:text-[#bd5b39]">Sign in</Link>
@@ -80,8 +82,10 @@ export function LandingPage() {
           </button>
         </div>
         {mobileMenuOpen && <nav className="grid gap-1 border-t border-[#eee8df] bg-white px-5 py-4 md:hidden" aria-label="Mobile navigation">
-          <a onClick={() => setMobileMenuOpen(false)} href="#explore" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">Explore</a>
+          <Link onClick={() => setMobileMenuOpen(false)} to="/boardings" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">Browse boardings</Link>
           <a onClick={() => setMobileMenuOpen(false)} href="#how-it-works" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">How it works</a>
+          <Link onClick={() => setMobileMenuOpen(false)} to="/about" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">About</Link>
+          <Link onClick={() => setMobileMenuOpen(false)} to="/contact" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">Contact</Link>
           <Link onClick={() => setMobileMenuOpen(false)} to="/owner/register" className="rounded-xl px-3 py-3 text-sm font-semibold text-[#393431]">List your boarding</Link>
           <div className="mt-2 grid grid-cols-2 gap-2">
             <Link onClick={() => setMobileMenuOpen(false)} to="/login" className={`${secondaryButtonClass} rounded-full`}>Sign in</Link>
@@ -97,7 +101,7 @@ export function LandingPage() {
               <h1 className="hero-copy-in hero-copy-delay-2 mt-6 max-w-2xl font-serif text-[clamp(3rem,6.2vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.045em] text-[#242323]">Find the place where you <span className="text-[#c85d3b]">belong.</span></h1>
               <p className="hero-copy-in hero-copy-delay-3 mt-5 max-w-xl text-base leading-7 text-[#6c6259] sm:text-lg sm:leading-8">Discover comfortable student boardings and shared housing near your campus. Compare the details and take your next step with confidence.</p>
               <div className="hero-copy-in hero-copy-delay-3 mt-7 flex flex-wrap gap-3">
-                <Link to="/student/search" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#c85d3b] px-6 text-sm font-bold text-white shadow-md shadow-[#c85d3b]/15 transition hover:-translate-y-0.5 hover:bg-[#a9472a]">Explore boardings <ArrowRight size={17} /></Link>
+                <Link to="/boardings" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-[#c85d3b] px-6 text-sm font-bold text-white shadow-md shadow-[#c85d3b]/15 transition hover:-translate-y-0.5 hover:bg-[#a9472a]">Explore boardings <ArrowRight size={17} /></Link>
                 <a href="#how-it-works" className="inline-flex min-h-12 items-center justify-center rounded-full border border-[#ddd2c6] bg-white px-6 text-sm font-semibold text-[#393431] transition hover:border-[#c85d3b]/50 hover:bg-[#fff8f1]">How it works</a>
               </div>
               <div className="hero-copy-in hero-copy-delay-3 mt-8 grid max-w-lg grid-cols-3 gap-3 border-t border-[#e8dfd3] pt-5 sm:gap-5">
@@ -184,7 +188,7 @@ export function LandingPage() {
               <li className="flex gap-3"><BadgeCheck size={19} className="shrink-0 text-[#bd5b39]" /> Keep visit and booking updates in one place</li>
               <li className="flex gap-3"><BadgeCheck size={19} className="shrink-0 text-[#bd5b39]" /> See reviews from students who completed a stay</li>
             </ul>
-            <Link to="/student/search" className="mt-8 inline-flex items-center gap-2 text-sm font-bold text-[#a95636] hover:text-[#793b25]">Explore available boardings <ArrowRight size={17} /></Link>
+            <Link to="/boardings" className="mt-8 inline-flex items-center gap-2 text-sm font-bold text-[#a95636] hover:text-[#793b25]">Explore available boardings <ArrowRight size={17} /></Link>
           </div>
           </div>
         </ScrollReveal>
@@ -208,7 +212,16 @@ export function LandingPage() {
       <footer className="border-t border-[#eee8df] bg-[#f5f0e9] px-5 py-8 sm:px-8">
         <div className="mx-auto flex max-w-[1600px] flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div><Brand /><p className="mt-2 text-xs text-[#77736e]">A better way to find your place near campus.</p></div>
-          <nav className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#5b5650]" aria-label="Footer navigation"><Link to="/student/search" className="hover:text-[#a95636]">Explore boardings</Link><a href="#how-it-works" className="hover:text-[#a95636]">How it works</a><Link to="/owner/register" className="hover:text-[#a95636]">List your boarding</Link><Link to="/login" className="hover:text-[#a95636]">Sign in</Link></nav>
+          <nav className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-[#5b5650]" aria-label="Footer navigation">
+            <Link to="/boardings" className="hover:text-[#a95636]">Browse boardings</Link>
+            <a href="#how-it-works" className="hover:text-[#a95636]">How it works</a>
+            <Link to="/owner/register" className="hover:text-[#a95636]">List your boarding</Link>
+            <Link to="/about" className="hover:text-[#a95636]">About</Link>
+            <Link to="/contact" className="hover:text-[#a95636]">Contact</Link>
+            <Link to="/privacy" className="hover:text-[#a95636]">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-[#a95636]">Terms of Service</Link>
+            <Link to="/login" className="hover:text-[#a95636]">Sign in</Link>
+          </nav>
           <p className="text-xs text-[#77736e]">© BoardMate</p>
         </div>
       </footer>
@@ -216,37 +229,146 @@ export function LandingPage() {
   )
 }
 
+interface OwnerOnboardingProperty {
+  propertyName: string
+  city: string
+  address: string
+  genderPolicy: 'boys' | 'girls' | 'mixed'
+  nearbyCampus: string
+  description: string
+}
+
+function emptyOnboardingProperty(): OwnerOnboardingProperty {
+  return {
+    propertyName: '',
+    city: '',
+    address: '',
+    genderPolicy: 'mixed',
+    nearbyCampus: campusOptions[0]?.value || 'SLIIT Malabe',
+    description: '',
+  }
+}
+
 export function RegistrationPage({ owner = false }: { owner?: boolean }) {
   const navigate = useNavigate()
+  const [step, setStep] = useState<1 | 2>(1)
+  const [fullName, setFullName] = useState('')
+  const [email, setEmail] = useState('')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [propertyCount, setPropertyCount] = useState(1)
+  const [properties, setProperties] = useState<OwnerOnboardingProperty[]>([emptyOnboardingProperty()])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [password, setPassword] = useState('')
-  const [confirmation, setConfirmation] = useState('')
+
+  function handlePropertyCountChange(nextCount: number) {
+    const safeCount = Math.max(1, Math.min(5, nextCount))
+    setPropertyCount(safeCount)
+    setProperties((current) => {
+      if (safeCount > current.length) {
+        return [...current, ...Array.from({ length: safeCount - current.length }, () => emptyOnboardingProperty())]
+      }
+      return current.slice(0, safeCount)
+    })
+  }
+
+  function updateProperty(index: number, patch: Partial<OwnerOnboardingProperty>) {
+    setProperties((current) => current.map((item, idx) => idx === index ? { ...item, ...patch } : item))
+    setError('')
+  }
+
+  function validateStepOne(): boolean {
+    const cleanedPhone = phoneNumber.replace(/[\s()-]/g, '')
+    const requiredErrors: Record<string, string> = {}
+    if (!fullName.trim()) requiredErrors.fullName = 'Enter your full name.'
+    if (!email.trim()) requiredErrors.email = 'Enter your email address.'
+    if (!cleanedPhone) requiredErrors.phoneNumber = 'Enter your WhatsApp / mobile number.'
+    if (!password) requiredErrors.password = 'Enter a password.'
+    if (!confirmation) requiredErrors.confirmation = 'Confirm your password.'
+    if (Object.keys(requiredErrors).length) {
+      setFieldErrors(requiredErrors)
+      return false
+    }
+    if (!emailPattern.test(email.trim())) {
+      setFieldErrors({ email: 'Enter a valid email address.' })
+      return false
+    }
+    if (!sriLankanPhonePattern.test(cleanedPhone)) {
+      setFieldErrors({ phoneNumber: 'Enter a valid Sri Lankan mobile number, such as 0712345678 or +94712345678.' })
+      return false
+    }
+    if (!strongPasswordPattern.test(password)) {
+      setFieldErrors({ password: 'Use at least 8 characters with uppercase and lowercase letters, a number, and a symbol.' })
+      return false
+    }
+    if (password !== confirmation) {
+      setFieldErrors({ confirmation: 'Your passwords do not match.' })
+      return false
+    }
+    return true
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
     setFieldErrors({})
-    const data = new FormData(event.currentTarget)
-    const fullName = String(data.get('fullName') || '').trim()
-    const email = String(data.get('email') || '').trim()
-    const phoneNumber = String(data.get('phoneNumber') || '').replace(/[\s()-]/g, '')
-    const requiredErrors: Record<string, string> = {}
-    if (!fullName) requiredErrors.fullName = 'Enter your full name.'
-    if (!email) requiredErrors.email = 'Enter your email address.'
-    if (!phoneNumber) requiredErrors.phoneNumber = 'Enter your mobile number.'
-    if (!password) requiredErrors.password = 'Enter a password.'
-    if (!confirmation) requiredErrors.confirmation = 'Confirm your password.'
-    if (Object.keys(requiredErrors).length) return setFieldErrors(requiredErrors)
-    if (!emailPattern.test(email)) return setFieldErrors({ email: 'Enter a valid email address.' })
-    if (!sriLankanPhonePattern.test(phoneNumber)) return setFieldErrors({ phoneNumber: 'Enter a valid Sri Lankan mobile number, such as 0712345678 or +94712345678.' })
-    if (!strongPasswordPattern.test(password)) return setFieldErrors({ password: 'Use at least 8 characters with uppercase and lowercase letters, a number, and a symbol.' })
-    if (password !== confirmation) return setFieldErrors({ confirmation: 'Your passwords do not match.' })
+
+    if (owner && step === 1) {
+      if (validateStepOne()) setStep(2)
+      return
+    }
+
+    if (!owner && !validateStepOne()) return
+
+    if (owner) {
+      const invalidIndex = properties.findIndex((p) => !p.propertyName.trim() || !p.city.trim() || !p.address.trim())
+      if (invalidIndex !== -1) {
+        setError(`Complete the property name, city, and address for Property ${invalidIndex + 1}.`)
+        return
+      }
+    }
+
     setBusy(true)
     try {
-      const hasSession = await register({ fullName, email, phoneNumber, password, role: owner ? 'owner' : 'student' })
+      const cleanedPhone = phoneNumber.replace(/[\s()-]/g, '')
+      const hasSession = await register({ fullName: fullName.trim(), email: email.trim(), phoneNumber: cleanedPhone, password, role: owner ? 'owner' : 'student' })
+
+      if (owner && hasSession) {
+        const client = await getSupabaseClient()
+        const { data: { user } } = await client.auth.getUser()
+        if (user) {
+          for (const property of properties) {
+            await client.from('properties').insert({
+              owner_id: user.id,
+              property_name: property.propertyName.trim(),
+              description: property.description.trim(),
+              property_type: 'boarding',
+              gender_policy: property.genderPolicy,
+              facilities: [],
+              images: [],
+              location: {
+                address: property.address.trim(),
+                city: property.city.trim(),
+                nearbyCampuses: [{ name: property.nearbyCampus, distance: '' }],
+              },
+              approval_status: 'approved',
+            })
+          }
+        }
+      } else if (owner && !hasSession) {
+        try {
+          localStorage.setItem(
+            `boardmate:pending-owner-properties:${email.trim().toLowerCase()}`,
+            JSON.stringify(properties),
+          )
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+
       if (hasSession) navigate('/', { replace: true })
       else setMessage('Check your email to confirm your account, then sign in.')
     } catch (issue) {
@@ -256,25 +378,85 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
         : code === 'weak_password'
           ? 'password'
           : ''
-      if (field) setFieldErrors({ [field]: getAppErrorMessage(issue) })
-      else setError(getAppErrorMessage(issue))
+      if (field) {
+        setFieldErrors({ [field]: getAppErrorMessage(issue) })
+        if (owner) setStep(1)
+      } else {
+        setError(getAppErrorMessage(issue))
+      }
     } finally {
       setBusy(false)
     }
   }
 
   return (
-    <AuthCard title={owner ? 'Register as a boarding owner' : 'Create your student account'} description={owner ? 'Submit your details to request an owner account. Access is enabled after review.' : 'Create a free account and start building your student profile.'}>
+    <AuthCard
+      title={owner ? (step === 1 ? 'Register as a boarding owner' : 'Your property details') : 'Create your student account'}
+      description={owner ? (step === 1 ? 'Step 1 of 2 — Enter your personal & contact details.' : 'Step 2 of 2 — Tell us about your boarding properties. They will be created automatically.') : 'Create a free account and start building your student profile.'}
+    >
       <form className="grid gap-4" onSubmit={submit} noValidate>
         {error && <Alert>{error}</Alert>}
         {message && <Alert type="success">{message}</Alert>}
-        <Field name="fullName" label="Full name" autoComplete="name" required maxLength={100} error={fieldErrors.fullName} onChange={() => setFieldErrors((current) => ({ ...current, fullName: '' }))} />
-        <Field name="email" label="Email address" type="email" autoComplete="email" required error={fieldErrors.email} onChange={() => setFieldErrors((current) => ({ ...current, email: '' }))} />
-        <Field name="phoneNumber" label="Sri Lankan mobile number" type="tel" autoComplete="tel" placeholder="071 234 5678" required error={fieldErrors.phoneNumber} onChange={() => setFieldErrors((current) => ({ ...current, phoneNumber: '' }))} />
-        <Field name="password" label="Password" type="password" autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); setFieldErrors((current) => ({ ...current, password: '' })) }} required hint="At least 8 characters, including upper- and lowercase letters, a number, and a symbol." error={fieldErrors.password} />
-        <Field name="confirmation" label="Confirm password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setFieldErrors((current) => ({ ...current, confirmation: '' })) }} required error={fieldErrors.confirmation} />
-        {owner && <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Owner registrations are reviewed by an administrator. You can check your approval status after registration.</p>}
-        <button className={`${primaryButtonClass} mt-1 w-full`} disabled={busy}>{busy ? 'Creating account…' : owner ? 'Submit registration request' : 'Create account'}</button>
+
+        {(!owner || step === 1) ? (
+          <>
+            <Field name="fullName" label="Full name" autoComplete="name" value={fullName} onChange={(event) => { setFullName(event.target.value); setFieldErrors((current) => ({ ...current, fullName: '' })) }} required maxLength={100} error={fieldErrors.fullName} />
+            <Field name="email" label="Email address" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setFieldErrors((current) => ({ ...current, email: '' })) }} required error={fieldErrors.email} />
+            <Field name="phoneNumber" label={owner ? 'WhatsApp / mobile number' : 'Sri Lankan mobile number'} type="tel" autoComplete="tel" placeholder="071 234 5678" value={phoneNumber} onChange={(event) => { setPhoneNumber(event.target.value); setFieldErrors((current) => ({ ...current, phoneNumber: '' })) }} required error={fieldErrors.phoneNumber} />
+            <Field name="password" label="Password" type="password" autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); setFieldErrors((current) => ({ ...current, password: '' })) }} required hint="At least 8 characters, including upper- and lowercase letters, a number, and a symbol." error={fieldErrors.password} />
+            <Field name="confirmation" label="Confirm password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setFieldErrors((current) => ({ ...current, confirmation: '' })) }} required error={fieldErrors.confirmation} />
+            <button className={`${primaryButtonClass} mt-1 w-full`} disabled={busy}>
+              {busy ? 'Creating account…' : owner ? 'Next: Property details →' : 'Create account'}
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="grid gap-1.5">
+              <label htmlFor="owner-property-count" className="text-sm font-semibold text-slate-700">How many properties do you have?</label>
+              <select
+                id="owner-property-count"
+                value={propertyCount}
+                onChange={(event) => handlePropertyCountChange(Number(event.target.value))}
+                className="h-11 rounded-lg border border-[#e8e1d8] bg-white px-3 text-sm outline-none focus:border-[#d36a45]"
+              >
+                {[1, 2, 3, 4, 5].map((count) => <option key={count} value={count}>{count} {count === 1 ? 'property' : 'properties'}</option>)}
+              </select>
+            </div>
+            {properties.map((property, index) => (
+              <div key={index} className="grid gap-3 rounded-xl border border-[#e8e1d8] bg-[#faf8f4] p-4">
+                <p className="text-xs font-bold uppercase tracking-wider text-[#a95636]">Property {index + 1}</p>
+                <Field label="Property name" value={property.propertyName} onChange={(event) => updateProperty(index, { propertyName: event.target.value })} required maxLength={120} />
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label="City" value={property.city} onChange={(event) => updateProperty(index, { city: event.target.value })} required maxLength={80} />
+                  <div className="grid gap-1.5">
+                    <label className="text-sm font-semibold text-slate-700">Gender policy</label>
+                    <select value={property.genderPolicy} onChange={(event) => updateProperty(index, { genderPolicy: event.target.value as OwnerOnboardingProperty['genderPolicy'] })} className="h-11 rounded-lg border border-[#e8e1d8] bg-white px-3 text-sm">
+                      <option value="boys">Boys</option>
+                      <option value="girls">Girls</option>
+                      <option value="mixed">Mixed</option>
+                    </select>
+                  </div>
+                </div>
+                <Field label="Address" value={property.address} onChange={(event) => updateProperty(index, { address: event.target.value })} required maxLength={200} />
+                <div className="grid gap-1.5">
+                  <label className="text-sm font-semibold text-slate-700">Nearby campus</label>
+                  <select value={property.nearbyCampus} onChange={(event) => updateProperty(index, { nearbyCampus: event.target.value })} className="h-11 rounded-lg border border-[#e8e1d8] bg-white px-3 text-sm">
+                    {campusOptions.map((campus) => <option key={campus.value} value={campus.value}>{campus.label}</option>)}
+                  </select>
+                </div>
+                <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
+                  Short description
+                  <textarea value={property.description} onChange={(event) => updateProperty(index, { description: event.target.value })} rows={2} maxLength={500} placeholder="Brief overview of your boarding..." className="rounded-lg border border-[#e8e1d8] bg-white px-3 py-2 text-sm font-normal outline-none focus:border-[#d36a45]" />
+                </label>
+              </div>
+            ))}
+            <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Your properties are created automatically from these details. You can manage and edit rooms anytime from your dashboard.</p>
+            <div className="flex gap-3">
+              <button type="button" onClick={() => setStep(1)} className={`${secondaryButtonClass} flex-1`}>← Back</button>
+              <button className={`${primaryButtonClass} flex-1`} disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
+            </div>
+          </>
+        )}
       </form>
       <p className="mt-5 text-center text-sm text-slate-500">Already have an account? <Link to={owner ? '/owner/login' : '/login'} className="font-semibold text-[#a95636] hover:underline">Sign in</Link></p>
       {!owner && <p className="mt-3 text-center text-sm text-slate-500">Are you a boarding owner? <Link to="/owner/register" className="font-semibold text-[#a95636] hover:underline">Register here</Link></p>}

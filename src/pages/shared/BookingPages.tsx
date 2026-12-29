@@ -8,7 +8,6 @@ import {
   confirmPaymentAndOccupancy,
   acknowledgeFinancials,
   chooseAnotherBoarding,
-  attachBookingCommissionProof,
   acceptVisit,
   completeVisit,
   extendDecisionPeriod,
@@ -19,12 +18,9 @@ import {
   markOwnerAbsent,
   rejectBooking,
   requestVisit,
-  uploadBookingCommissionProof,
-  removeBookingCommissionProof,
   rescheduleVisit,
   submitBookingRequest,
   subscribeToNotifications,
-  getStudentBookingCredits,
 } from '../../services/bookings/bookingService'
 import type { BookingDocument, BookingStatus } from '../../types/booking'
 import type { PropertyDocument } from '../../types/property'
@@ -34,7 +30,6 @@ import { getAppErrorMessage } from '../../utils/validation'
 import { toDate } from '../../services/supabase/helpers'
 import { calculateFinancialBreakdown } from '../../utils/financial'
 import { getDiscoverableProperty, getAvailableRoomsForProperty } from '../../services/discovery/discoveryService'
-import { bankTransferDetails } from '../../constants/bankTransfer'
 
 function statusTone(status: BookingStatus): 'blue' | 'green' | 'red' | 'amber' | 'slate' {
   if (status === 'accepted' || status === 'completed') return 'green'
@@ -171,17 +166,13 @@ export function StudentBookingsPage() {
   }
 
   async function handleChooseAnotherBoarding(booking: BookingDocument) {
-    const confirmed = window.confirm(
-      'Cancel this booking and look for another boarding? Approved initial booking payments and other eligible verified payments will be carried forward as credit.',
-    )
+    const confirmed = window.confirm('Cancel this booking and look for another boarding?')
     if (!confirmed) return
     setError('')
     setMessage('')
     try {
-      const carriedCredit = await chooseAnotherBoarding(booking.id!)
-      setMessage(carriedCredit > 0
-        ? `Booking cancelled. LKR ${carriedCredit.toLocaleString('en-LK')} was carried forward as booking credit.`
-        : 'Booking cancelled. No approved payment was available to carry forward as credit.')
+      await chooseAnotherBoarding(booking.id!)
+      setMessage('Booking cancelled. You can now look for another boarding.')
       await load()
     } catch (issue) {
       setError(getAppErrorMessage(issue))
@@ -234,7 +225,7 @@ export function StudentBookingsPage() {
           {filtered.map((booking) => {
             const bookingKey = booking.id || booking.bookingId
             const expanded = expandedBookingId === bookingKey
-            const paymentApproved = booking.adminApprovalStatus === 'approved' && booking.commissionProofStatus === 'approved'
+            const paymentApproved = true
             const mapLink = getSafeExternalMapLink(ownerContacts[booking.id!]?.locationLink)
             return (
             <article key={bookingKey} className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -270,32 +261,15 @@ export function StudentBookingsPage() {
                 <div className="mt-4 grid gap-2 rounded-xl border border-[#eee4d8] bg-[#fff8f1] p-4 text-sm sm:grid-cols-2">
                   <p className="text-slate-600">Monthly rent <strong className="ml-1 text-slate-900">LKR {booking.monthlyRentSnapshot.toLocaleString('en-LK')}</strong></p>
                   <p className="text-slate-600">Advance period <strong className="ml-1 text-slate-900">{booking.advanceMonthsSnapshot} month(s)</strong></p>
-                  <p className="text-slate-600">Gross advance rent <strong className="ml-1 text-slate-900">LKR {booking.grossAdvanceRentSnapshot?.toLocaleString('en-LK')}</strong></p>
-                  <p className="text-slate-600">Initial booking payment <strong className="ml-1 text-slate-900">LKR {booking.commissionAmountSnapshot?.toLocaleString('en-LK')}</strong></p>
-                  <p className="text-slate-600">Net amount payable to owner <strong className="ml-1 text-slate-900">LKR {booking.netOwnerAmountSnapshot?.toLocaleString('en-LK')}</strong></p>
-                  {Boolean(booking.initialPaymentCreditAppliedSnapshot) && (
-                    <>
-                      <p className="text-slate-600">Credit applied to initial payment <strong className="ml-1 text-emerald-700">LKR {booking.initialPaymentCreditAppliedSnapshot?.toLocaleString('en-LK')}</strong></p>
-                      <p className="text-slate-600">Initial payment due <strong className="ml-1 text-slate-900">LKR {Math.max((booking.commissionAmountSnapshot || 0) - (booking.initialPaymentCreditAppliedSnapshot || 0), 0).toLocaleString('en-LK')}</strong></p>
-                    </>
-                  )}
-                  {Boolean(booking.bookingCreditAppliedSnapshot) && !booking.initialPaymentCreditAppliedSnapshot && <p className="text-slate-600">Credit applied to advance rent <strong className="ml-1 text-emerald-700">LKR {booking.bookingCreditAppliedSnapshot?.toLocaleString('en-LK')}</strong></p>}
-                  <p className="text-slate-600">{booking.bookingCreditAppliedSnapshot && !booking.initialPaymentCreditAppliedSnapshot ? 'Advance rent due after previous credit' : 'Advance rent due to owner'} <strong className="ml-1 text-slate-900">LKR {booking.studentTotalPaymentSnapshot?.toLocaleString('en-LK')}</strong></p>
+                  <p className="text-slate-600 sm:col-span-2">Advance rent due to owner <strong className="ml-1 text-slate-900">LKR {(booking.grossAdvanceRentSnapshot ?? booking.studentTotalPaymentSnapshot ?? 0).toLocaleString('en-LK')}</strong></p>
                 </div>
               )}
               {booking.bookingStatus === 'accepted' && (
                 <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-                  <p className="font-bold">Payment responsibility</p>
+                  <p className="font-bold">Payment</p>
                   <p className="mt-1">
-                    The initial booking payment shown above is separate from your rent payment. After the owner accepts your booking, arrange the advance rent and any other agreed payments directly with the owner. BoardMate is not responsible for payments made directly between students and owners; confirm the amount and payment details with the owner and keep your receipts.
+                    After the owner accepts your booking, arrange the advance rent and any other agreed payments directly with the owner and keep your receipts.
                   </p>
-                </div>
-              )}
-              {(booking.refundStatus !== undefined || booking.creditAmountSnapshot !== undefined) && (
-                <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-                  <p className="font-bold">Refund and boarding-change policy</p>
-                  <p className="mt-1">Changing boarding during an eligible decision period carries the eligible amount forward as credit; it is not immediately refunded. Credit pays the next initial booking payment first, and any excess stays available for a later booking.</p>
-                  {booking.creditAmountSnapshot && booking.creditAmountSnapshot > 0 && <p className="mt-2 font-semibold">Credit carried forward: LKR {booking.creditAmountSnapshot.toLocaleString('en-LK')}</p>}
                 </div>
               )}
               <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 p-4">
@@ -520,7 +494,7 @@ export function OwnerBookingsPage() {
 
   return (
     <>
-      <PageTitle eyebrow="Owner workspace" title="Booking management" description="Review student requests and manage confirmed bookings." />
+      <PageTitle eyebrow="Owner workspace" title="Booking management" description="Review student requests, accept or reschedule visit dates, and manage confirmed bookings." />
       {error && <div className="mb-4"><Alert>{error}</Alert></div>}
       {message && <div className="mb-4"><Alert type="success">{message}</Alert></div>}
       {loading ? (
@@ -570,11 +544,14 @@ export function OwnerBookingsPage() {
                 <p className="flex items-center gap-2 text-slate-600"><CalendarDays size={15} /> Requested {formatDate(toDate(booking.createdAt)?.toISOString() || null)}</p>
               </div>
               {booking.studentMessage && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-600">{booking.studentMessage}</p>}
+              {booking.bookingStatus === 'pending'
+                && booking.visitStatus === 'requested'
+                && <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">New booking request. Accept the requested visit date or schedule another date below.</p>}
               {booking.rejectionReason && <div className="mt-3"><Alert>Reason: {booking.rejectionReason}</Alert></div>}
               {booking.bookingStatus === 'pending' && (
                 <div className="mt-4 flex flex-wrap justify-end gap-3">
                   <button type="button" onClick={() => void handleReject(booking)} className={secondaryButtonClass}>Reject</button>
-                  {booking.visitStatus === 'requested' && <button type="button" onClick={() => void handleAccept(booking)} className={primaryButtonClass}><CheckCircle2 size={16} /> Accept visit</button>}
+                  {booking.visitStatus === 'requested' && <button type="button" onClick={() => void handleAccept(booking)} className={primaryButtonClass}><CheckCircle2 size={16} /> Accept requested date</button>}
                   {['requested', 'accepted', 'rescheduled'].includes(booking.visitStatus || '') && (
                     <button
                       type="button"
@@ -586,7 +563,7 @@ export function OwnerBookingsPage() {
                       }}
                       className={secondaryButtonClass}
                     >
-                      Reschedule visit
+                      Schedule another date
                     </button>
                   )}
                   {['accepted', 'rescheduled'].includes(booking.visitStatus || '') && <button type="button" onClick={() => void handleStudentAbsent(booking)} className={secondaryButtonClass}>Report student absent</button>}
@@ -658,40 +635,16 @@ export function BookingRequestForm({
   const [studentPhone, setStudentPhone] = useState(profile?.phoneNumber || '')
   const [moveInDate, setMoveInDate] = useState('')
   const [visitDateTime, setVisitDateTime] = useState('')
-  const [paymentProof, setPaymentProof] = useState<File | null>(null)
   const [expectedDuration, setExpectedDuration] = useState('')
   const [numberOfOccupants, setNumberOfOccupants] = useState(1)
   const [studentMessage, setStudentMessage] = useState('')
-  const [confirmed, setConfirmed] = useState(false)
-  const [refundPolicyAcknowledged, setRefundPolicyAcknowledged] = useState(false)
-  const [creditBalance, setCreditBalance] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [creditLoading, setCreditLoading] = useState(true)
   const [error, setError] = useState('')
+  const [createdBookingId, setCreatedBookingId] = useState('')
   const breakdown = calculateFinancialBreakdown({
     monthlyRent: room.monthlyPrice,
     advanceMonths: room.advanceMonthsRequired,
   })
-  const creditApplied = Math.min(creditBalance, breakdown.commissionAmount)
-  const initialPaymentDue = breakdown.commissionAmount - creditApplied
-
-  useEffect(() => {
-    let active = true
-    if (!profile?.uid) return
-    void getStudentBookingCredits(profile.uid)
-      .then(({ balance }) => {
-        if (active) setCreditBalance(balance)
-      })
-      .catch((issue: unknown) => {
-        if (active) setError(getAppErrorMessage(issue))
-      })
-      .finally(() => {
-        if (active) setCreditLoading(false)
-      })
-    return () => {
-      active = false
-    }
-  }, [profile?.uid])
 
   async function submitRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -699,10 +652,8 @@ export function BookingRequestForm({
     if (!moveInDate || !visitDateTime || !expectedDuration.trim()) return setError('Complete the move-in date, visiting date and expected duration.')
     if (!studentPhone.trim()) return setError('A student phone number is required.')
     if (numberOfOccupants < 1 || numberOfOccupants > room.availableSpaces) return setError(`The room has ${room.availableSpaces} available space(s).`)
-    if (initialPaymentDue > 0 && !paymentProof) return setError('Upload a payment slip screenshot for the initial payment amount due after credit.')
-    if (!confirmed) return setError('Confirm the booking summary before submitting.')
-    if (!refundPolicyAcknowledged) return setError('Acknowledge the boarding change and refund policy before submitting.')
     setBusy(true)
+    let submittedBookingId = ''
     try {
       const result = await submitBookingRequest({
         propertyId: property.id!,
@@ -712,22 +663,18 @@ export function BookingRequestForm({
         expectedDuration,
         numberOfOccupants,
         studentMessage,
-        expectedInitialPaymentDue: initialPaymentDue,
+        expectedInitialPaymentDue: 0,
       })
-      let proofPath = ''
-      try {
-        if (initialPaymentDue > 0 && paymentProof) {
-          proofPath = await uploadBookingCommissionProof(paymentProof, profile!.uid)
-          await attachBookingCommissionProof(result.bookingId, proofPath)
-        }
-        await requestVisit(result.bookingId, new Date(visitDateTime).toISOString())
-      } catch (issue) {
-        if (proofPath) await removeBookingCommissionProof(proofPath).catch(() => undefined)
-        throw issue
-      }
+      submittedBookingId = result.bookingId
+      await requestVisit(result.bookingId, new Date(visitDateTime).toISOString())
       onSubmitted()
     } catch (issue) {
-      setError(getAppErrorMessage(issue))
+      if (submittedBookingId) {
+        setCreatedBookingId(submittedBookingId)
+        setError(`Your booking request was saved, but scheduling the visit did not finish: ${getAppErrorMessage(issue)}`)
+      } else {
+        setError(getAppErrorMessage(issue))
+      }
     } finally {
       setBusy(false)
     }
@@ -735,49 +682,16 @@ export function BookingRequestForm({
 
   return (
     <div className="mx-auto max-w-3xl">
-      <PageTitle eyebrow="Student booking" title={`Request ${room.roomName}`} description={`${property.propertyName} · Complete the visit and initial payment details.`} />
+      <PageTitle eyebrow="Student booking" title={`Request ${room.roomName}`} description={property.propertyName} />
         <form onSubmit={submitRequest} className="grid gap-5 p-5 sm:p-6">
           {error && <Alert>{error}</Alert>}
-          <div className="rounded-2xl border-2 border-[#e6c6b3] bg-[#fff8f1] p-5 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-widest text-[#a95636]">Initial booking payment</p>
-            <p className="mt-2 text-3xl font-bold text-[#a95636]">
-              LKR {initialPaymentDue.toLocaleString('en-LK')}
-            </p>
-            <p className="mt-2 text-sm leading-6 text-slate-700">
-              {creditApplied > 0
-                ? `Your booking credit covers LKR ${creditApplied.toLocaleString('en-LK')} of the initial payment. ${initialPaymentDue > 0 ? 'Pay the remaining amount and upload the receipt for administrator review.' : 'Your credit covers the full initial payment.'}`
-                : 'Pay this initial payment and upload the receipt for administrator review.'}
-            </p>
-          </div>
           <div className="grid gap-4 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Property</span><strong className="text-slate-900">{property.propertyName}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Room</span><strong className="text-slate-900">{room.roomName}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Monthly rent</span><strong className="text-slate-900">LKR {room.monthlyPrice.toLocaleString('en-LK')}</strong></p>
             <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Advance period</span><strong className="text-slate-900">{breakdown.advanceMonths} month(s)</strong></p>
-            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Gross advance rent</span><strong className="text-slate-900">LKR {breakdown.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
-            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Initial booking payment</span><strong className="text-slate-900">LKR {breakdown.commissionAmount.toLocaleString('en-LK')}</strong></p>
-            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Net amount payable to owner</span><strong className="text-slate-900">LKR {breakdown.netOwnerAmount.toLocaleString('en-LK')}</strong></p>
-            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Available booking credit</span><strong className="text-emerald-700">{creditLoading ? <><span role="status" className="sr-only">Loading booking credit</span><span aria-hidden="true" className="skeleton-shimmer inline-block h-4 w-24 rounded-full align-middle" /></> : `LKR ${creditBalance.toLocaleString('en-LK')}`}</strong></p>
-            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Credit applied to initial payment</span><strong className="text-emerald-700">LKR {creditApplied.toLocaleString('en-LK')}</strong></p>
-            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Initial payment due</span><strong className="text-slate-900">LKR {initialPaymentDue.toLocaleString('en-LK')}</strong></p>
-            <p className="text-sm text-slate-600"><span className="block text-xs text-slate-500">Advance rent due to owner</span><strong className="text-slate-900">LKR {breakdown.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
+            <p className="text-sm text-slate-600 sm:col-span-2"><span className="block text-xs text-slate-500">Advance rent due to owner</span><strong className="text-slate-900">LKR {breakdown.grossAdvanceRent.toLocaleString('en-LK')}</strong></p>
           </div>
-          {initialPaymentDue > 0 ? <section className="rounded-xl border border-[#ead1bf] bg-white p-5">
-            <h2 className="text-base font-bold text-slate-900">Bank transfer details</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
-              Transfer the remaining initial booking payment of <strong>LKR {initialPaymentDue.toLocaleString('en-LK')}</strong> to this account, then upload your payment slip below. Pay the advance rent separately and directly to the owner after the booking is approved.
-            </p>
-            <p className="mt-2 text-sm text-slate-700">For the transfer reference, enter the property name: <strong>{property.propertyName}</strong>.</p>
-            <dl className="mt-4 grid gap-2 text-sm sm:grid-cols-2">
-              <div className="flex justify-between gap-4"><dt className="text-slate-500">Bank</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.bank}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-slate-500">Account name</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.accountName}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-slate-500">Account number</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.accountNumber}</dd></div>
-              <div className="flex justify-between gap-4"><dt className="text-slate-500">Branch</dt><dd className="font-semibold text-slate-800">{bankTransferDetails.branch}</dd></div>
-              <div className="flex justify-between gap-4 border-t border-slate-100 pt-2 sm:col-span-2"><dt className="text-slate-500">Transfer reference</dt><dd className="text-right font-semibold text-slate-800">{property.propertyName}</dd></div>
-            </dl>
-          </section> : (
-            <Alert type="success">Your available booking credit covers this initial payment in full. No new transfer is needed for the initial payment.</Alert>
-          )}
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Student name" value={profile?.fullName || ''} disabled />
             <Field label="Student email" value={profile?.email || ''} disabled />
@@ -803,42 +717,12 @@ export function BookingRequestForm({
             </div>
             <Field label="Number of occupants" type="number" min="1" max={room.availableSpaces} value={numberOfOccupants} onChange={(event) => setNumberOfOccupants(Number(event.target.value))} required />
           </div>
-          {initialPaymentDue > 0 && <div className="grid gap-1.5">
-            <label htmlFor="booking-payment-proof" className="text-sm font-semibold text-slate-700">Payment slip photo</label>
-            <input
-              id="booking-payment-proof"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(event) => setPaymentProof(event.target.files?.[0] ?? null)}
-              required={initialPaymentDue > 0}
-              className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm"
-            />
-            <p className="text-xs text-slate-500">Upload a clear JPEG, PNG, or WebP image up to 5 MB. It will be reviewed by the administrator.</p>
-          </div>}
           <label className="grid gap-1.5 text-sm font-semibold text-slate-700">Additional message<textarea value={studentMessage} onChange={(event) => setStudentMessage(event.target.value)} className="min-h-[110px] rounded-lg border border-[#e8e1d8] px-3.5 py-3 text-sm font-normal outline-none focus:border-[#d36a45]" maxLength={1000} placeholder="Tell the owner about your accommodation needs." /></label>
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-5">
-            <p className="text-sm font-bold text-amber-950">Boarding change and refund policy</p>
-            <ul className="mt-3 list-disc space-y-2 pl-5 text-sm leading-6 text-amber-950">
-              <li>If you change to another boarding during the eligible decision period, no immediate refund is issued. The eligible amount is carried forward as a booking credit.</li>
-              <li>Existing credit automatically covers the next initial booking payment. If the credit does not cover it fully, you pay only the difference.</li>
-              <li>If your credit exceeds the next initial payment, the unused balance remains in your credits for a later booking.</li>
-              <li>Credits include the approved initial booking payment and other eligible verified payments. Each payment is counted once.</li>
-            </ul>
-            <label className="mt-4 flex items-start gap-2 text-sm font-semibold text-amber-950">
-              <input type="checkbox" checked={refundPolicyAcknowledged} onChange={(event) => setRefundPolicyAcknowledged(event.target.checked)} className="mt-0.5 size-4 accent-[#c85d3b]" />
-              I understand that changing boarding may carry forward eligible payment as credit and that refunds require an eligible and successful final booking arrangement.
-            </label>
+          <div className="flex flex-wrap justify-end gap-3">
+            {createdBookingId && <Link to="/student/bookings" className={secondaryButtonClass}>Go to My bookings</Link>}
+            <button type="button" onClick={onClose} className={secondaryButtonClass}>Cancel</button>
+            {!createdBookingId && <button type="submit" className={primaryButtonClass} disabled={busy}>{busy ? 'Submitting…' : 'Submit booking request'}</button>}
           </div>
-          <div className="rounded-xl border border-slate-200 p-4">
-            <p className="text-sm font-bold text-slate-900">Confirm booking summary</p>
-            <div className="mt-3 grid gap-2 text-sm text-slate-600 sm:grid-cols-2">
-              <span>{property.propertyName}</span><span>{room.roomName}</span>
-              <span>{room.availableSpaces} available space(s)</span><span>{numberOfOccupants} occupant(s)</span>
-              <span>Move-in: {moveInDate || 'Not selected'}</span><span>Visiting: {visitDateTime ? new Date(visitDateTime).toLocaleString('en-LK') : 'Not selected'}</span>
-            </div>
-            <label className="mt-4 flex items-start gap-2 text-sm font-semibold text-slate-700"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="mt-0.5" /> I confirm the selected move-in and visiting details and acknowledge the payment summary.</label>
-          </div>
-          <div className="flex justify-end gap-3"><button type="button" onClick={onClose} className={secondaryButtonClass}>Cancel</button><button type="submit" className={primaryButtonClass} disabled={busy}>{busy ? 'Submitting…' : 'Submit booking request'}</button></div>
         </form>
     </div>
   )
