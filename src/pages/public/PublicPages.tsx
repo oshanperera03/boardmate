@@ -234,7 +234,7 @@ interface OwnerOnboardingProperty {
   city: string
   address: string
   genderPolicy: 'boys' | 'girls' | 'mixed'
-  nearbyCampus: string
+  nearbyCampuses: string[]
   description: string
 }
 
@@ -244,17 +244,19 @@ function emptyOnboardingProperty(): OwnerOnboardingProperty {
     city: '',
     address: '',
     genderPolicy: 'mixed',
-    nearbyCampus: campusOptions[0]?.value || 'SLIIT Malabe',
+    nearbyCampuses: campusOptions[0] ? [campusOptions[0].value] : [],
     description: '',
   }
 }
 
 export function RegistrationPage({ owner = false }: { owner?: boolean }) {
   const navigate = useNavigate()
-  const [step, setStep] = useState<1 | 2>(1)
+  const [step, setStep] = useState<1 | 2 | 3>(1)
   const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
   const [phoneNumber, setPhoneNumber] = useState('')
+  const [ownerAddress, setOwnerAddress] = useState('')
+  const [nicNumber, setNicNumber] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [propertyCount, setPropertyCount] = useState(1)
@@ -280,12 +282,36 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
     setError('')
   }
 
-  function validateStepOne(): boolean {
+  function validatePersonalDetails(): boolean {
     const cleanedPhone = phoneNumber.replace(/[\s()-]/g, '')
     const requiredErrors: Record<string, string> = {}
     if (!fullName.trim()) requiredErrors.fullName = 'Enter your full name.'
-    if (!email.trim()) requiredErrors.email = 'Enter your email address.'
     if (!cleanedPhone) requiredErrors.phoneNumber = 'Enter your WhatsApp / mobile number.'
+    if (owner && !ownerAddress.trim()) requiredErrors.ownerAddress = 'Enter your address.'
+    if (owner && !nicNumber.trim()) requiredErrors.nicNumber = 'Enter your NIC number.'
+    if (Object.keys(requiredErrors).length) {
+      setFieldErrors(requiredErrors)
+      return false
+    }
+    if (!sriLankanPhonePattern.test(cleanedPhone)) {
+      setFieldErrors({ phoneNumber: 'Enter a valid Sri Lankan mobile number, such as 0712345678 or +94712345678.' })
+      return false
+    }
+    return true
+  }
+
+  function validatePropertyDetails(): boolean {
+    const invalidIndex = properties.findIndex((p) => !p.propertyName.trim() || !p.city.trim() || !p.address.trim())
+    if (invalidIndex !== -1) {
+      setError(`Complete the property name, city, and address for Property ${invalidIndex + 1}.`)
+      return false
+    }
+    return true
+  }
+
+  function validateLoginDetails(): boolean {
+    const requiredErrors: Record<string, string> = {}
+    if (!email.trim()) requiredErrors.email = 'Enter your email address.'
     if (!password) requiredErrors.password = 'Enter a password.'
     if (!confirmation) requiredErrors.confirmation = 'Confirm your password.'
     if (Object.keys(requiredErrors).length) {
@@ -294,10 +320,6 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
     }
     if (!emailPattern.test(email.trim())) {
       setFieldErrors({ email: 'Enter a valid email address.' })
-      return false
-    }
-    if (!sriLankanPhonePattern.test(cleanedPhone)) {
-      setFieldErrors({ phoneNumber: 'Enter a valid Sri Lankan mobile number, such as 0712345678 or +94712345678.' })
       return false
     }
     if (!strongPasswordPattern.test(password)) {
@@ -316,19 +338,18 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
     setError('')
     setFieldErrors({})
 
-    if (owner && step === 1) {
-      if (validateStepOne()) setStep(2)
-      return
-    }
-
-    if (!owner && !validateStepOne()) return
-
     if (owner) {
-      const invalidIndex = properties.findIndex((p) => !p.propertyName.trim() || !p.city.trim() || !p.address.trim())
-      if (invalidIndex !== -1) {
-        setError(`Complete the property name, city, and address for Property ${invalidIndex + 1}.`)
+      if (step === 1) {
+        if (validatePersonalDetails()) setStep(2)
         return
       }
+      if (step === 2) {
+        if (validatePropertyDetails()) setStep(3)
+        return
+      }
+      if (!validateLoginDetails()) return
+    } else {
+      if (!validatePersonalDetails() || !validateLoginDetails()) return
     }
 
     setBusy(true)
@@ -352,7 +373,7 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
               location: {
                 address: property.address.trim(),
                 city: property.city.trim(),
-                nearbyCampuses: [{ name: property.nearbyCampus, distance: '' }],
+                nearbyCampuses: property.nearbyCampuses.map((name) => ({ name, distance: '' })),
               },
               approval_status: 'approved',
             })
@@ -378,38 +399,64 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
         : code === 'weak_password'
           ? 'password'
           : ''
-      if (field) {
-        setFieldErrors({ [field]: getAppErrorMessage(issue) })
-        if (owner) setStep(1)
-      } else {
-        setError(getAppErrorMessage(issue))
-      }
+      if (field) setFieldErrors({ [field]: getAppErrorMessage(issue) })
+      else setError(getAppErrorMessage(issue))
     } finally {
       setBusy(false)
     }
   }
 
+  const ownerStepTitles: Record<1 | 2 | 3, { title: string; description: string }> = {
+    1: { title: 'Register as a boarding owner', description: 'Enter your personal details to get started.' },
+    2: { title: 'Your property details', description: 'Tell us about your boarding properties.' },
+    3: { title: 'Create your login', description: 'Set up your email and password to finish.' },
+  }
+
   return (
     <AuthCard
-      title={owner ? (step === 1 ? 'Register as a boarding owner' : 'Your property details') : 'Create your student account'}
-      description={owner ? (step === 1 ? 'Step 1 of 2 — Enter your personal & contact details.' : 'Step 2 of 2 — Tell us about your boarding properties. They will be created automatically.') : 'Create a free account and start building your student profile.'}
+      title={owner ? ownerStepTitles[step].title : 'Create your student account'}
+      description={owner ? ownerStepTitles[step].description : 'Create a free account and start building your student profile.'}
     >
+      {owner && (
+        <div className="mb-6 flex items-center" aria-label="Registration steps">
+          {[1, 2, 3].map((num, idx) => {
+            const active = step >= num
+            return (
+              <div key={num} className={`flex items-center ${idx < 2 ? 'flex-1' : ''}`}>
+                <div className={`grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold transition ${active ? 'bg-[#c85d3b] text-white' : 'border border-[#d8cfc3] bg-white text-slate-400'}`}>
+                  {num}
+                </div>
+                {idx < 2 && (
+                  <div className={`mx-2 h-0.5 flex-1 transition ${step > num ? 'bg-[#c85d3b]' : 'bg-[#e8e1d8]'}`} />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
       <form className="grid gap-4" onSubmit={submit} noValidate>
         {error && <Alert>{error}</Alert>}
         {message && <Alert type="success">{message}</Alert>}
 
-        {(!owner || step === 1) ? (
+        {!owner ? (
           <>
             <Field name="fullName" label="Full name" autoComplete="name" value={fullName} onChange={(event) => { setFullName(event.target.value); setFieldErrors((current) => ({ ...current, fullName: '' })) }} required maxLength={100} error={fieldErrors.fullName} />
             <Field name="email" label="Email address" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setFieldErrors((current) => ({ ...current, email: '' })) }} required error={fieldErrors.email} />
-            <Field name="phoneNumber" label={owner ? 'WhatsApp / mobile number' : 'Sri Lankan mobile number'} type="tel" autoComplete="tel" placeholder="071 234 5678" value={phoneNumber} onChange={(event) => { setPhoneNumber(event.target.value); setFieldErrors((current) => ({ ...current, phoneNumber: '' })) }} required error={fieldErrors.phoneNumber} />
+            <Field name="phoneNumber" label="Sri Lankan mobile number" type="tel" autoComplete="tel" placeholder="071 234 5678" value={phoneNumber} onChange={(event) => { setPhoneNumber(event.target.value); setFieldErrors((current) => ({ ...current, phoneNumber: '' })) }} required error={fieldErrors.phoneNumber} />
             <Field name="password" label="Password" type="password" autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); setFieldErrors((current) => ({ ...current, password: '' })) }} required hint="At least 8 characters, including upper- and lowercase letters, a number, and a symbol." error={fieldErrors.password} />
             <Field name="confirmation" label="Confirm password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setFieldErrors((current) => ({ ...current, confirmation: '' })) }} required error={fieldErrors.confirmation} />
-            <button className={`${primaryButtonClass} mt-1 w-full`} disabled={busy}>
-              {busy ? 'Creating account…' : owner ? 'Next: Property details →' : 'Create account'}
-            </button>
+            <button className={`${primaryButtonClass} mt-1 w-full`} disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
           </>
-        ) : (
+        ) : step === 1 ? (
+          <>
+            <Field name="fullName" label="Full name" autoComplete="name" value={fullName} onChange={(event) => { setFullName(event.target.value); setFieldErrors((current) => ({ ...current, fullName: '' })) }} required maxLength={100} error={fieldErrors.fullName} />
+            <Field name="phoneNumber" label="WhatsApp / mobile number" type="tel" autoComplete="tel" placeholder="071 234 5678" value={phoneNumber} onChange={(event) => { setPhoneNumber(event.target.value); setFieldErrors((current) => ({ ...current, phoneNumber: '' })) }} required error={fieldErrors.phoneNumber} />
+            <Field name="ownerAddress" label="Address" autoComplete="street-address" value={ownerAddress} onChange={(event) => { setOwnerAddress(event.target.value); setFieldErrors((current) => ({ ...current, ownerAddress: '' })) }} required maxLength={200} error={fieldErrors.ownerAddress} />
+            <Field name="nicNumber" label="NIC number" value={nicNumber} onChange={(event) => { setNicNumber(event.target.value); setFieldErrors((current) => ({ ...current, nicNumber: '' })) }} required maxLength={20} error={fieldErrors.nicNumber} />
+            <button className={`${primaryButtonClass} mt-1 w-full`}>Next: Property details →</button>
+          </>
+        ) : step === 2 ? (
           <>
             <div className="grid gap-1.5">
               <label htmlFor="owner-property-count" className="text-sm font-semibold text-slate-700">How many properties do you have?</label>
@@ -439,10 +486,28 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
                 </div>
                 <Field label="Address" value={property.address} onChange={(event) => updateProperty(index, { address: event.target.value })} required maxLength={200} />
                 <div className="grid gap-1.5">
-                  <label className="text-sm font-semibold text-slate-700">Nearby campus</label>
-                  <select value={property.nearbyCampus} onChange={(event) => updateProperty(index, { nearbyCampus: event.target.value })} className="h-11 rounded-lg border border-[#e8e1d8] bg-white px-3 text-sm">
-                    {campusOptions.map((campus) => <option key={campus.value} value={campus.value}>{campus.label}</option>)}
-                  </select>
+                  <label className="text-sm font-semibold text-slate-700">Nearby campuses (select all that apply)</label>
+                  <div className="grid gap-2 rounded-lg border border-[#e8e1d8] bg-white p-3 sm:grid-cols-2">
+                    {campusOptions.map((campus) => {
+                      const checked = property.nearbyCampuses.includes(campus.value)
+                      return (
+                        <label key={campus.value} className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => {
+                              const next = checked
+                                ? property.nearbyCampuses.filter((item) => item !== campus.value)
+                                : [...property.nearbyCampuses, campus.value]
+                              updateProperty(index, { nearbyCampuses: next })
+                            }}
+                            className="size-4 accent-[#c85d3b]"
+                          />
+                          <span>{campus.label}</span>
+                        </label>
+                      )
+                    })}
+                  </div>
                 </div>
                 <label className="grid gap-1.5 text-sm font-semibold text-slate-700">
                   Short description
@@ -450,9 +515,18 @@ export function RegistrationPage({ owner = false }: { owner?: boolean }) {
                 </label>
               </div>
             ))}
-            <p className="rounded-lg bg-amber-50 px-3 py-2.5 text-xs leading-5 text-amber-900">Your properties are created automatically from these details. You can manage and edit rooms anytime from your dashboard.</p>
             <div className="flex gap-3">
               <button type="button" onClick={() => setStep(1)} className={`${secondaryButtonClass} flex-1`}>← Back</button>
+              <button className={`${primaryButtonClass} flex-1`}>Next: Login details →</button>
+            </div>
+          </>
+        ) : (
+          <>
+            <Field name="email" label="Email address" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setFieldErrors((current) => ({ ...current, email: '' })) }} required error={fieldErrors.email} />
+            <Field name="password" label="Password" type="password" autoComplete="new-password" value={password} onChange={(event) => { setPassword(event.target.value); setFieldErrors((current) => ({ ...current, password: '' })) }} required hint="At least 8 characters, including upper- and lowercase letters, a number, and a symbol." error={fieldErrors.password} />
+            <Field name="confirmation" label="Confirm password" type="password" autoComplete="new-password" value={confirmation} onChange={(event) => { setConfirmation(event.target.value); setFieldErrors((current) => ({ ...current, confirmation: '' })) }} required error={fieldErrors.confirmation} />
+            <div className="flex gap-3">
+              <button type="button" onClick={() => setStep(2)} className={`${secondaryButtonClass} flex-1`}>← Back</button>
               <button className={`${primaryButtonClass} flex-1`} disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
             </div>
           </>

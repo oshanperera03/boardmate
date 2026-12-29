@@ -86,11 +86,17 @@ async function loadAuthenticatedProfile(user: SupabaseUser): Promise<UserProfile
           city: string
           address: string
           genderPolicy: 'boys' | 'girls' | 'mixed'
-          nearbyCampus: string
+          nearbyCampuses?: string[]
+          nearbyCampus?: string
           description: string
         }>
         for (const property of pendingProperties) {
           if (!property?.propertyName?.trim() || !property?.city?.trim() || !property?.address?.trim()) continue
+          const campuses = Array.isArray(property.nearbyCampuses)
+            ? property.nearbyCampuses
+            : property.nearbyCampus
+              ? [property.nearbyCampus]
+              : []
           await client.from('properties').insert({
             owner_id: user.id,
             property_name: property.propertyName.trim(),
@@ -102,7 +108,7 @@ async function loadAuthenticatedProfile(user: SupabaseUser): Promise<UserProfile
             location: {
               address: property.address.trim(),
               city: property.city.trim(),
-              nearbyCampuses: property.nearbyCampus ? [{ name: property.nearbyCampus, distance: '' }] : [],
+              nearbyCampuses: campuses.map((name) => ({ name, distance: '' })),
             },
             approval_status: 'approved',
           })
